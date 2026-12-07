@@ -66,3 +66,7 @@ body {
   scrollbar-width: none;  /* Firefox */
 }
 
+/* Keyboard focus never ends up hidden under the fixed header (WCAG 2.4.11). */
+html {
+  scroll-padding-top: 6rem;
+}

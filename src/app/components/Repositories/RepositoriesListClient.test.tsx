@@ -26,9 +26,9 @@ describe('RepositoriesListClient language toggle', () => {
   it('switches between Spanish and English without calling any translation service', async () => {
     render(<RepositoriesListClient repos={[repo]} viewsData={{ alpha: 0 }} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /^ES$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^ES\b/ }));
     expect(await screen.findByText('Descripción en español')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^EN$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^EN\b/ }));
     expect(await screen.findByText('English description')).toBeInTheDocument();
 
     // Only the view counter may talk to the server; nothing else (no AI, no translation endpoint).

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { FaComment, FaMinus, FaCloud } from 'react-icons/fa';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
@@ -31,6 +31,8 @@ export default function ChatBotComponent() {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // After closing, the focus goes back to the open button (it mounts once the exit animation ends).
+  const restoreFocusRef = useRef(false);
 
 
   // One id per chat session: every turn updates the same stored conversation.
@@ -54,13 +56,22 @@ export default function ChatBotComponent() {
   }, [messages]);
 
   // --- Auto focus textarea on open ---
-  useEffect(() => {
-    if (isOpen && textareaRef.current) {
-      textareaRef.current.focus();
-    }
-  }, [isOpen]);
+  // The panel mounts after the button's exit animation, so the input is focused when it appears.
+  // Stable callback: React calls it only when the textarea mounts or unmounts, never on every render.
+  const attachTextarea = useCallback((textarea: HTMLTextAreaElement | null) => {
+    textareaRef.current = textarea;
+    textarea?.focus();
+  }, []);
 
-  const handleOpenChat = () => setIsOpen(!isOpen);
+  const handleOpenChat = () => {
+    if (isOpen) restoreFocusRef.current = true;
+    setIsOpen(!isOpen);
+  };
+
+  // Keep the focus in the input once an answer ends (it is read-only, not disabled, while loading).
+  useEffect(() => {
+    if (!isLoading && isOpen && document.activeElement === document.body) textareaRef.current?.focus();
+  }, [isLoading, isOpen]);
 
   // --- Send Message ---
   const handleSendMessage = async () => {
@@ -172,6 +183,12 @@ export default function ChatBotComponent() {
         {!isOpen ? (
           <motion.button
             key="chat-button"
+            ref={(button) => {
+              if (button && restoreFocusRef.current) {
+                restoreFocusRef.current = false;
+                button.focus();
+              }
+            }}
             onClick={handleOpenChat}
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -194,6 +211,12 @@ export default function ChatBotComponent() {
             transition={{ duration: 0.25, ease: "easeOut" }}
             role="dialog"
             aria-label="Chat assistant"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                handleOpenChat();
+              }
+            }}
             className="w-[calc(100vw-3rem)] max-w-[360px] md:max-w-[400px] h-[min(500px,calc(100dvh-6rem))] rounded-2xl border bg-zinc-950/90 backdrop-blur-md overflow-hidden flex flex-col transition-[border-color,box-shadow] duration-300 border-green-500/30 shadow-[0_0_30px_rgba(34,197,94,0.18)]"
           >
             {/* Header */}
@@ -276,9 +299,9 @@ export default function ChatBotComponent() {
 
             {/* Input Footer */}
             <div className="p-3 border-t border-zinc-800/80 bg-zinc-900/20">
-              <div className="flex gap-2 items-end bg-zinc-900/40 border border-zinc-800/80 rounded-xl px-3 py-2 focus-within:border-green-500/50 focus-within:ring-1 focus-within:ring-green-500/20 transition-all duration-300">
+              <div className="flex gap-2 items-end bg-zinc-900/40 border border-zinc-800/80 rounded-xl px-3 py-2 focus-within:border-green-400 focus-within:ring-1 focus-within:ring-green-500/20 transition-all duration-300">
                 <textarea
-                  ref={textareaRef}
+                  ref={attachTextarea}
                   value={userInput}
                   onChange={(e) => setUserInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -291,7 +314,8 @@ export default function ChatBotComponent() {
                   aria-label="Type your message"
                   rows={1}
                   maxLength={MAX_INPUT_CHARS}
-                  disabled={isLoading}
+                  readOnly={isLoading}
+                  aria-busy={isLoading}
                   className="flex-grow bg-transparent text-sm text-zinc-100 outline-none resize-none max-h-32 min-h-[20px] placeholder-zinc-650 no-scrollbar py-0.5 focus:outline-none"
                 />
                 <button

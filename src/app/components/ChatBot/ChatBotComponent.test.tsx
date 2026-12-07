@@ -27,6 +27,26 @@ describe('ChatBotComponent', () => {
     });
   });
 
+  it('closes with Escape and gives the focus back to the open button', async () => {
+    render(<ChatBotComponent />);
+    fireEvent.click(screen.getByLabelText('Open chat assistant'));
+    const input = await screen.findByPlaceholderText('Type your message...');
+    await waitFor(() => expect(input).toHaveFocus());
+
+    fireEvent.keyDown(input, { key: 'Escape', code: 'Escape' });
+
+    const openButton = await screen.findByLabelText('Open chat assistant');
+    await waitFor(() => expect(openButton).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('gives the focus back to the open button when minimized', async () => {
+    render(<ChatBotComponent />);
+    fireEvent.click(screen.getByLabelText('Open chat assistant'));
+    fireEvent.click(await screen.findByLabelText('Minimize chat assistant'));
+    await waitFor(() => expect(screen.getByLabelText('Open chat assistant')).toHaveFocus());
+  });
+
   describe('sending messages', () => {
     const chatResponses: Array<() => Response> = [];
 

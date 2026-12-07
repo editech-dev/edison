@@ -4,7 +4,7 @@ import Particles from "@/app/components/Particles/particles";
 
 export const MainParticles = () => {
   return (
-    <main className='flex flex-col items-center justify-center w-full h-full overflow-hidden'>
+    <main id="main-content" tabIndex={-1} className='flex flex-col items-center justify-center w-full h-full overflow-hidden outline-none'>
       <Particles
         className="absolute inset-0 -z-10 animate-fade-in"
         quantity={100}
@@ -15,9 +15,9 @@ export const MainParticles = () => {
       </h1>
 
       <div className="my-16 text-center animate-fade-in">
-        <h2 className="text-sm text-white ">
+        <p className="text-sm text-white ">
           I am a full stack software developer, with knowledge of ethical hacking
-        </h2>
+        </p>
       </div>
     </main>
   )

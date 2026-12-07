@@ -205,7 +205,7 @@ export default function ChatBotComponent() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-green-400"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
                   </span>
-                  <h5 className="font-semibold text-green-400 text-sm tracking-wide">CyberStack Assistant</h5>
+                  <h2 className="font-semibold text-green-400 text-sm tracking-wide">CyberStack Assistant</h2>
                 </div>
                 
                 <button

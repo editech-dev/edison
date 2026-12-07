@@ -10,8 +10,9 @@ function clsx(...args: (string | undefined | null | false)[]) {
 
 // Objeto con los componentes personalizados para ReactMarkdown
 export const customMdxComponents: { [key: string]: React.ElementType } = {
+    // The page already has its h1 (the repository name): a README h1 is rendered as h2 with the same style.
     h1: ({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-        <h1
+        <h2
             className={clsx(
                 "mt-4 mb-2 scroll-m-20 text-4xl font-bold tracking-tight text-green-400",
                 className

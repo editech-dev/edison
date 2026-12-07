@@ -122,15 +122,15 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
       </div>
 
       {/* Main CV Content Wrapper */}
-      <main className="cv-wrapper max-w-4xl mx-auto px-6" id="cv-content">
+      <div className="cv-wrapper max-w-4xl mx-auto px-6" id="cv-content">
         <div className="bg-zinc-950/60 border border-zinc-900 md:border-zinc-800/80 rounded-2xl p-6 md:p-12 shadow-2xl backdrop-blur-md space-y-12">
           
           {/* HEADER SECTION */}
           <header className="cv-header border-b border-zinc-800 pb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="header-main space-y-2 max-w-2xl">
-              <h1 className="name-title text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+              <h2 className="name-title text-3xl md:text-4xl font-extrabold text-white tracking-tight">
                 {personal.name}
-              </h1>
+              </h2>
               <p className="professional-title text-base md:text-lg font-medium text-green-400">
                 {currentTitle}
               </p>
@@ -376,7 +376,7 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
           </AnimatePresence>
 
         </div>
-      </main>
+      </div>
 
       {/* Footer (Interactive only) */}
       <footer className="no-print w-full max-w-4xl mx-auto px-6 mt-16 text-center text-xs text-zinc-500">

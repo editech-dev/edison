@@ -87,9 +87,7 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <main id="main-content">
-          {children}
-        </main>
+        {children}
         <ChatBotComponent />
         <SpeedInsights />
         <script

@@ -18,7 +18,9 @@ export default async function CvPage() {
   return (
     <div>
       <Navigation />
-      <CvClientPage profile={profile} />
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <CvClientPage profile={profile} />
+      </main>
     </div>
   );
 }

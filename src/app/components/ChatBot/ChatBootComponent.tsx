@@ -215,7 +215,7 @@ export default function ChatBotComponent() {
             transition={{ duration: 0.25, ease: "easeOut" }}
             role="dialog"
             aria-label="Chat assistant"
-            className="w-[360px] md:w-[400px] h-[500px] rounded-2xl border bg-zinc-950/90 backdrop-blur-md overflow-hidden flex flex-col transition-[border-color,box-shadow] duration-300 border-green-500/30 shadow-[0_0_30px_rgba(34,197,94,0.18)]"
+            className="w-[calc(100vw-3rem)] max-w-[360px] md:max-w-[400px] h-[min(500px,calc(100dvh-6rem))] rounded-2xl border bg-zinc-950/90 backdrop-blur-md overflow-hidden flex flex-col transition-[border-color,box-shadow] duration-300 border-green-500/30 shadow-[0_0_30px_rgba(34,197,94,0.18)]"
           >
             {/* Header */}
             <div className="flex flex-col border-b border-zinc-800/80 bg-zinc-900/40 p-4 gap-3">

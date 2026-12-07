@@ -48,26 +48,6 @@ export default function ShellCodeRain({
   const reducedMotion = useRef(false);
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
 
-  useEffect(() => {
-    if (canvasRef.current) {
-      contextRef.current = canvasRef.current.getContext('2d');
-    }
-    // With prefers-reduced-motion the background is drawn once, still (WCAG 2.2.2 / 2.3.3).
-    reducedMotion.current = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const onResize = () => {
-      initCanvas();
-      if (reducedMotion.current) drawStill();
-    };
-    onResize();
-    if (!reducedMotion.current) animate();
-    window.addEventListener('resize', onResize);
-
-    return () => {
-      window.removeEventListener('resize', onResize);
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-      frame.current = null;
-    };
-  }, []);
 
   useEffect(() => {
     if (!reducedMotion.current) onMouseMove();
@@ -163,6 +143,27 @@ export default function ShellCodeRain({
     contextRef.current.clearRect(0, 0, canvasSize.current.w, canvasSize.current.h);
     particles.current.forEach((particle) => drawParticle({ ...particle, alpha: particle.targetAlpha }));
   };
+
+  useEffect(() => {
+    if (canvasRef.current) {
+      contextRef.current = canvasRef.current.getContext('2d');
+    }
+    // With prefers-reduced-motion the background is drawn once, still (WCAG 2.2.2 / 2.3.3).
+    reducedMotion.current = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const onResize = () => {
+      initCanvas();
+      if (reducedMotion.current) drawStill();
+    };
+    onResize();
+    if (!reducedMotion.current) animate();
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+    };
+  }, []);
 
   return (
     <div className={className} aria-hidden="true">

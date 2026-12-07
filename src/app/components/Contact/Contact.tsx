@@ -10,19 +10,19 @@ import { Card } from "@/app/components/Card/card";
 
 const socials = [
     {
-        icon: <FaLinkedin size={20} />,
+        icon: <FaLinkedin size={20} aria-hidden="true" />,
         href: "https://www.linkedin.com/in/edison-isaza",
         label: "Linkedin",
         handle: "@edison",
     },
     {
-        icon: <AiOutlineMail size={20} />,
+        icon: <AiOutlineMail size={20} aria-hidden="true" />,
         href: "mailto:edisonisaza@gmail.com",
         label: "Email",
         handle: "edisonisaza@gmail.com",
     },
     {
-        icon: <FaGithub size={20} />,
+        icon: <FaGithub size={20} aria-hidden="true" />,
         href: "https://github.com/editech-dev",
         label: "Github",
         handle: "editech-dev",

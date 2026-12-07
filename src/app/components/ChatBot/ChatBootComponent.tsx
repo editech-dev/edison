@@ -254,10 +254,12 @@ export default function ChatBotComponent() {
               ref={chatContainerRef}
               role="log"
               aria-live="polite"
+              // While streaming, screen readers wait and then read the finished answer once.
+              aria-busy={isLoading}
               className="flex-grow p-4 overflow-y-auto space-y-4 no-scrollbar"
             >
               {messages.length === 0 && (
-                <div className="text-zinc-500 text-xs italic text-center mt-8">
+                <div className="text-zinc-400 text-xs italic text-center mt-8">
                   Ask me anything about Edison&apos;s background, projects, or expertise.
                 </div>
               )}
@@ -281,6 +283,7 @@ export default function ChatBotComponent() {
                     </strong>
                     {msg.content === '...' ? (
                       <span className="animate-pulse flex space-x-1 items-center">
+                        <span className="sr-only">CyberStack is typing</span>
                         <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                         <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
                         <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -296,6 +299,10 @@ export default function ChatBotComponent() {
                 </motion.div>
               ))}
             </div>
+
+            <p className="sr-only" role="status">
+              {isLoading ? 'CyberStack is responding…' : ''}
+            </p>
 
             {/* Input Footer */}
             <div className="p-3 border-t border-zinc-800/80 bg-zinc-900/20">
@@ -320,10 +327,11 @@ export default function ChatBotComponent() {
                 />
                 <button
                   onClick={handleSendMessage}
+                  aria-busy={isLoading}
                   disabled={isLoading || userInput.trim() === ''}
                   className="px-3.5 py-1.5 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-xs font-semibold hover:bg-green-500/20 hover:text-green-300 disabled:opacity-30 disabled:hover:bg-green-500/10 disabled:hover:text-green-400 disabled:cursor-not-allowed transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-900"
                 >
-                  {isLoading ? '...' : 'Send'}
+                  Send
                 </button>
               </div>
             </div>

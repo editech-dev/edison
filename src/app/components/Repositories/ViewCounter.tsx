@@ -19,7 +19,7 @@ interface ViewCounterProps {
 export default function ViewCounter({ slug, initialViews, trackView = false, shouldFetch = false, language = 'en' }: ViewCounterProps) {
   const [views, setViews] = useState(initialViews);
   const [hasTracked, setHasTracked] = useState(false);
-  const [error, setError] = useState<string | null>(null); // Para mostrar errores de API
+  const [error, setError] = useState(false); // La API de vistas falló
 
   const fetchCalled = React.useRef(false); // Ref to track if API was called in Strict Mode
 
@@ -30,7 +30,7 @@ export default function ViewCounter({ slug, initialViews, trackView = false, sho
     if (trackView && !fetchCalled.current) {
       const trackViewOnClient = async () => {
         fetchCalled.current = true;
-        setError(null);
+        setError(false);
 
         try {
           let uniqueId = document.cookie
@@ -70,7 +70,7 @@ export default function ViewCounter({ slug, initialViews, trackView = false, sho
 
         } catch (err) {
           console.error('Error tracking view via API:', err);
-          setError("Couldn't update view count.");
+          setError(true);
         }
       };
       trackViewOnClient();
@@ -111,14 +111,17 @@ export default function ViewCounter({ slug, initialViews, trackView = false, sho
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, trackView, shouldFetch]);
 
+  const errorMessage = language === 'es' ? 'No se pudo actualizar el contador de vistas.' : "Couldn't update view count.";
+
   return (
-    <span className="inline-flex items-center gap-1 text-sm text-zinc-400" title={error ?? undefined}>
+    <span className="inline-flex items-center gap-1 text-sm text-zinc-400" title={error ? errorMessage : undefined}>
       <FaEye className={`w-4 h-4 ${error ? 'text-red-500' : ''}`} aria-hidden="true" />
-      {/* Muestra el conteo o un guion si hay error */}
+      {/* Muestra el conteo o un guion si hay error; el error se anuncia también en texto */}
       <span>
-        {error ? '-' : Intl.NumberFormat("en-US", { notation: "compact" }).format(views)}
-        <span className="sr-only"> {language === 'es' ? 'vistas' : 'views'}</span>
+        {error ? <span aria-hidden="true">-</span> : Intl.NumberFormat(language === 'es' ? 'es-CO' : 'en-US', { notation: 'compact' }).format(views)}
+        {!error && <span className="sr-only"> {language === 'es' ? 'vistas' : 'views'}</span>}
       </span>
+      <span className="sr-only" role="status">{error ? errorMessage : ''}</span>
     </span>
   );
 }

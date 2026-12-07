@@ -204,7 +204,7 @@ describe('CvClientPage', () => {
   it('renders both "Exportar PDF" and "Descargar CV Profesional" buttons', () => {
     render(<CvClientPage profile={mockProfile} />);
 
-    const exportBtn = screen.getByRole('button', { name: /exportar a pdf/i });
+    const exportBtn = screen.getByRole('button', { name: /^exportar pdf$/i });
     const downloadBtn = screen.getByRole('button', {
       name: /descargar cv profesional/i,
     });
@@ -387,7 +387,7 @@ describe('CvClientPage', () => {
     render(<CvClientPage profile={mockProfile} />);
 
     const exportBtn = screen.getByRole('button', {
-      name: /exportar a pdf/i,
+      name: /^exportar pdf$/i,
     });
     await userEvent.click(exportBtn);
 

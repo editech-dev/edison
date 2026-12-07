@@ -88,4 +88,21 @@ describe('ViewCounter Component', () => {
       expect(screen.getByText('-')).toBeInTheDocument();
     });
   });
+
+  it('announces the error as text, in the page language', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<ViewCounter slug="test-repo" initialViews={1500} trackView={true} language="es" />);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('No se pudo actualizar el contador de vistas.');
+  });
+
+  it('formats the count for the page language', () => {
+    const es = render(<ViewCounter slug="test-repo" initialViews={1500} language="es" />);
+    expect(es.container.textContent).toContain(`${Intl.NumberFormat('es-CO', { notation: 'compact' }).format(1500)} vistas`);
+    es.unmount();
+    const en = render(<ViewCounter slug="test-repo" initialViews={1500} language="en" />);
+    expect(en.container.textContent).toContain('1.5K views');
+  });
 });

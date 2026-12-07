@@ -129,7 +129,7 @@ export default function RepositoriesListClient({ repos, viewsData }: Repositorie
   };
 
   return (
-    <div className="px-6 pt-20 mx-auto space-y-8 max-w-7xl lg:px-8 md:space-y-12 md:pt-24 lg:pt-32">
+    <div lang={language} className="px-6 pt-20 mx-auto space-y-8 max-w-7xl lg:px-8 md:space-y-12 md:pt-24 lg:pt-32">
       {/* Header section with flex layout for title and toggle switch */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="max-w-2xl">
@@ -155,7 +155,7 @@ export default function RepositoriesListClient({ repos, viewsData }: Repositorie
           {starredRepos.length > 0 && (
             <div className="space-y-6">
               <h2 className="text-lg font-bold tracking-wider text-green-400 uppercase flex items-center gap-2">
-                <FaStar className="h-5 w-5 text-yellow-500 animate-pulse" />
+                <FaStar className="h-5 w-5 text-yellow-500 animate-pulse" aria-hidden="true" />
                 {language === 'es' ? 'Proyectos Destacados' : 'Featured Projects'}
               </h2>
               <ul className="grid grid-cols-1 gap-6 mx-auto lg:mx-0 md:grid-cols-2 lg:grid-cols-3">

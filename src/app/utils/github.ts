@@ -8,6 +8,7 @@
 //   changed with Gemini and stores a new snapshot. A failed translation is never stored: the
 //   previous version is kept and the snapshot is marked incomplete so it is retried later.
 import { cache } from 'react';
+import { isRepoSlug } from './request-limits';
 import { after } from 'next/server';
 import { getCachedData, cacheData, deleteCachedData, acquireLock, releaseLock } from '@/app/utils/redis';
 import fs from 'fs';
@@ -47,8 +48,6 @@ const REFRESH_BUDGET_MS = 25_000;
 const GITHUB_REFRESH_TIMEOUT_MS = 8_000;
 const GITHUB_REQUEST_TIMEOUT_MS = 2_500; // request path: never make a visitor wait on GitHub
 const MIN_README_LENGTH = 100;
-// GitHub repository names: letters, digits, '.', '_' and '-', up to 100 characters ('.' and '..' are reserved).
-const VALID_REPO_NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 
 // --- Interfaces ---
 export interface GitHubRepository {
@@ -442,7 +441,7 @@ export const getRepositoryByName = cache(async (repoName: string): Promise<Bilin
     return null;
   }
   // An impossible name cannot exist on GitHub: answer 404 without calling it.
-  if (!VALID_REPO_NAME.test(repoName)) return null;
+  if (!isRepoSlug(repoName)) return null;
 
   // The snapshot is the published list: what is not in it does not exist for visitors (deleted,
   // private or filtered repositories), and unknown names never reach GitHub.

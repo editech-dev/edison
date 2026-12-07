@@ -5,6 +5,18 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CHAT_UNAVAILABLE_MESSAGE, STREAM_ERROR_NOTICE } from '@/app/utils/chat-messages';
+import { generateVisitorId } from '@/app/utils/visitor-id';
+
+// The server composes CyberStack's prompt; the browser only sends the latest turns, within the API limits.
+const MAX_SENT_MESSAGES = 30;
+const MAX_INPUT_CHARS = 2000;
+
+// Latest turns only, starting with a user turn (Gemini expects the conversation to open with the user).
+const recentTurns = <T extends { role: string }>(all: T[], max: number) => {
+  const recent = all.slice(-max);
+  while (recent.length > 1 && recent[0].role !== 'user') recent.shift();
+  return recent;
+};
 
 // --- Interfaces ---
 interface Message {
@@ -12,43 +24,18 @@ interface Message {
   content: string;
 }
 
-interface InitialPromptMessage {
-  text: string;
-}
-
 export default function ChatBotComponent() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [userInput, setUserInput] = useState('');
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const [initialPrompt, setInitialPrompt] = useState<InitialPromptMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
 
-  // --- Load agent context on mount ---
-  useEffect(() => {
-    const loadContext = async () => {
-      try {
-        const response = await fetch('/api/agent-context');
-        const data = await response.json();
-        if (data.systemInstruction) {
-          setInitialPrompt([{ text: data.systemInstruction }]);
-          console.log("Agent context loaded successfully.");
-        }
-      } catch (error) {
-        console.error('Error loading context:', error);
-        try {
-          const res = await fetch('/system_prompt.json');
-          const data = await res.json();
-          setInitialPrompt(data);
-        } catch { }
-      }
-    };
-
-    loadContext();
-  }, []);
-
+  // One id per chat session: every turn updates the same stored conversation.
+  const chatIdRef = useRef<string | null>(null);
+  const getChatId = () => (chatIdRef.current ??= generateVisitorId());
 
   // --- Textarea auto-resize ---
   useEffect(() => {
@@ -78,10 +65,6 @@ export default function ChatBotComponent() {
   // --- Send Message ---
   const handleSendMessage = async () => {
     if (userInput.trim() === '' || isLoading) return;
-    if (initialPrompt.length === 0) {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Initializing system...' }]);
-      return;
-    }
 
     const newUserMessage: Message = { role: 'user', content: userInput };
     const currentMessages = [...messages, newUserMessage];
@@ -91,7 +74,6 @@ export default function ChatBotComponent() {
     setMessages(prev => [...prev, { role: 'assistant', content: '...' }]);
 
     try {
-      const systemInstruction = initialPrompt[0].text;
       let assistantResponse = '';
 
       // Cloud model (gemini-flash-lite-latest) through /api/chat.
@@ -99,10 +81,7 @@ export default function ChatBotComponent() {
           const response = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-               messages: currentMessages,
-               systemInstruction: systemInstruction
-            })
+            body: JSON.stringify({ messages: recentTurns(currentMessages, MAX_SENT_MESSAGES) })
           });
 
           if (!response.ok) {
@@ -161,7 +140,7 @@ export default function ChatBotComponent() {
         fetch('/api/log-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: updatedMessages, timestamp: new Date().toISOString() })
+          body: JSON.stringify({ chatId: getChatId(), messages: updatedMessages.slice(-60) })
         }).catch(err => console.error("Error logging chat:", err));
 
         return updatedMessages;
@@ -174,7 +153,7 @@ export default function ChatBotComponent() {
         const last = updated[updated.length - 1];
         if (last?.role === 'assistant') {
           // Never leave an empty bubble: replace the placeholder, or flag a partial answer.
-          const partial = last.content !== '...' && last.content.trim() !== '' && last.content !== 'Initializing system...';
+          const partial = last.content !== '...' && last.content.trim() !== '';
           updated[updated.length - 1] = {
             ...last,
             content: partial ? `${last.content}${STREAM_ERROR_NOTICE}` : `Error: ${error?.message || CHAT_UNAVAILABLE_MESSAGE}`,
@@ -311,6 +290,7 @@ export default function ChatBotComponent() {
                   placeholder="Type your message..."
                   aria-label="Type your message"
                   rows={1}
+                  maxLength={MAX_INPUT_CHARS}
                   disabled={isLoading}
                   className="flex-grow bg-transparent text-sm text-zinc-100 outline-none resize-none max-h-32 min-h-[20px] placeholder-zinc-650 no-scrollbar py-0.5 focus:outline-none"
                 />

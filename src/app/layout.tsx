@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import ChatBotComponent from "./components/ChatBot/ChatBootComponent";
+import { MotionProvider } from "./components/MotionProvider/MotionProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -87,8 +88,10 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        {children}
-        <ChatBotComponent />
+        <MotionProvider>
+          {children}
+          <ChatBotComponent />
+        </MotionProvider>
         <SpeedInsights />
         <script
           type="application/ld+json"

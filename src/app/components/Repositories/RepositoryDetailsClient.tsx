@@ -6,7 +6,6 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSlug from 'rehype-slug';
-import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import { FaArrowLeft, FaGithub, FaStar } from 'react-icons/fa';
 import clsx from 'clsx';
 import { customMdxComponents } from '@/app/components/Mdx/customComponents';
@@ -101,7 +100,7 @@ export default function RepositoryDetailsClient({ repoDetails, initialViews }: R
   const readmeContent = content.readme;
 
   return (
-    <div className="container mx-auto relative overflow-hidden">
+    <div lang={language} className="container mx-auto relative overflow-hidden">
       {/* --- Header --- */}
       <header className="relative py-16 sm:py-24 px-6 lg:px-8 text-center flex flex-col items-center">
         <div className="w-full flex justify-between items-center mb-8 max-w-4xl">
@@ -162,12 +161,8 @@ export default function RepositoryDetailsClient({ repoDetails, initialViews }: R
             remarkPlugins={[remarkGfm]}
             rehypePlugins={[
               rehypeRaw,
+              // Headings keep their ids (#anchors work); no empty, nameless anchor links are added.
               rehypeSlug,
-              [rehypeAutolinkHeadings, {
-                behavior: 'prepend',
-                properties: { className: ['anchor-link'] },
-                content: () => <span className="anchor-icon" aria-hidden="true">#</span>
-              }],
             ]}
             components={componentsForRender}
           >

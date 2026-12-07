@@ -1,9 +1,19 @@
 "use client"; // Sigue siendo un componente cliente
 
 import React, { useEffect, useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 // NO importes 'incrementView' aquí
 import { FaEye } from 'react-icons/fa';
+
+// crypto.randomUUID solo existe en contextos seguros (HTTPS o localhost); getRandomValues está en todos,
+// así que en HTTP por IP de la red local se construye el UUID v4 a mano.
+export function generateVisitorId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 interface ViewCounterProps {
   slug: string;
@@ -36,7 +46,7 @@ export default function ViewCounter({ slug, initialViews, trackView = false, sho
             ?.split('=')[1];
 
           if (!uniqueId) {
-            uniqueId = uuidv4();
+            uniqueId = generateVisitorId();
             document.cookie = `uniqueId=${uniqueId}; max-age=${31536000}; path=/; SameSite=Strict; Secure`;
           }
 

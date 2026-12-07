@@ -119,6 +119,7 @@ export const customMdxComponents: { [key: string]: React.ElementType } = {
         <div
             className="my-6 w-full overflow-x-auto rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-green-400 focus-visible:ring-offset-zinc-900"
             tabIndex={0}
+            role="region"
             aria-label="Scrollable table"
         >
             <table className={clsx("w-full border-collapse", className)} {...props} /> {/* Añadido border-collapse */}

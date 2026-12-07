@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
@@ -158,6 +159,7 @@ export default function RepositoryDetailsClient({ repoDetails, initialViews }: R
       <article className="px-4 pb-12 mx-auto max-w-4xl prose prose-invert prose-headings:text-green-400 prose-a:text-green-400 hover:prose-a:text-green-300 prose-strong:text-green-200">
         {readmeContent ? (
           <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
             rehypePlugins={[
               rehypeRaw,
               rehypeSlug,

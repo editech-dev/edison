@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getRepositoryByName } from '@/app/utils/github';
-import { getViews } from '@/app/utils/redis';
+import { getRepoViews } from '@/app/utils/repo-views';
 import RepositoryDetailsClient from './RepositoryDetailsClient';
 
 interface RepositoryDetailsProps {
@@ -10,7 +10,7 @@ interface RepositoryDetailsProps {
 export default async function RepositoryDetails({ repoName }: RepositoryDetailsProps) {
     const [repoDetails, initialViews] = await Promise.all([
         getRepositoryByName(repoName),
-        getViews(repoName)
+        getRepoViews(repoName)
     ]);
 
     if (!repoDetails) {

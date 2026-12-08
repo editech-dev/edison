@@ -413,3 +413,16 @@ export const incrementView = async (slug: string, userId?: string): Promise<numb
     }
     return currentCount;
 };
+
+/** True when this visitor was already counted for `slug` (used to keep unique visitors across a rename). */
+export const hasViewed = async (slug: string, userId: string): Promise<boolean> => {
+    const redis = await getClient();
+    if (redis) {
+        try {
+            return Boolean(await redis.sIsMember(`viewed:${slug}`, userId));
+        } catch (error) {
+            console.error(`[Redis] Error checking viewer for ${slug}:`, error);
+        }
+    }
+    return memorySets.get(`viewed:${slug}`)?.has(userId) ?? false;
+};

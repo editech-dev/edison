@@ -1,5 +1,5 @@
 import { getPublicRepositories } from '@/app/utils/github';
-import { getMultipleViews } from '@/app/utils/redis';
+import { getReposViews } from '@/app/utils/repo-views';
 import RepositoriesListClient from './RepositoriesListClient';
 
 export default async function RepositoriesList() {
@@ -7,7 +7,7 @@ export default async function RepositoriesList() {
   // This route declares maxDuration = 60, so it may schedule the background refresh.
   const repositories = await getPublicRepositories(true);
   const slugs = repositories.map(repo => repo.name);
-  const viewsData = await getMultipleViews(slugs);
+  const viewsData = await getReposViews(slugs);
 
   return (
     <div className="relative pb-24 bg-gradient-to-tl from-black via-zinc-600/20 to-black min-h-screen text-white">

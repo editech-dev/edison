@@ -14,7 +14,8 @@ vi.mock('@/app/utils/github', () => ({
   getRepositoryByName: vi.fn(async (name: string) => (name === 'alpha' ? alpha : null)),
   getPublicRepositories: vi.fn(async () => [alpha]),
 }));
-vi.mock('@/app/utils/redis', () => ({ getViews: vi.fn(async () => 3), getCvProfile: vi.fn(async () => ({})) }));
+vi.mock('@/app/utils/redis', () => ({ getCvProfile: vi.fn(async () => ({})) }));
+vi.mock('@/app/utils/repo-views', () => ({ getRepoViews: vi.fn(async () => 3) }));
 
 describe('chatbot tools', () => {
   it('reads the README of a published repository only (no private or unknown ones)', async () => {

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { incrementView, getViews } from '@/app/utils/redis';
+import { countRepoView, getRepoViews } from '@/app/utils/repo-views';
 import { getKnownRepository } from '@/app/utils/github';
 import { isRepoSlug, isUuid, readJsonBody } from '@/app/utils/request-limits';
 
@@ -39,7 +39,7 @@ export async function POST(request: Request, context: Context) {
   }
 
   try {
-    const newViews = await incrementView(slug, uniqueId);
+    const newViews = await countRepoView(slug, uniqueId);
 
     // Refresh the list and the detail page so they show the new count.
     try {
@@ -64,7 +64,7 @@ export async function GET(_request: Request, context: Context) {
   const slug = checked.name;
 
   try {
-    const views = await getViews(slug);
+    const views = await getRepoViews(slug);
     return NextResponse.json({ views });
   } catch (error) {
     console.error(`API Error getting views for slug ${slug}:`, error);

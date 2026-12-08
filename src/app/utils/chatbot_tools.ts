@@ -1,6 +1,6 @@
 import { getPublicRepositories, getRepositoryByName } from '@/app/utils/github';
 import { toRepositoryContext } from '@/app/utils/agent-context';
-import { getViews } from '@/app/utils/redis';
+import { getRepoViews } from '@/app/utils/repo-views';
 import fs from 'fs';
 import path from 'path';
 
@@ -19,7 +19,7 @@ export async function getProfileInfo() {
 // Load repo views from Redis
 export async function getProjectViews(repoName: string) {
   try {
-    const views = await getViews(repoName);
+    const views = await getRepoViews(repoName);
     return { repository: repoName, views };
   } catch (error) {
     console.error(`Error getting views for ${repoName} inside tools:`, error);

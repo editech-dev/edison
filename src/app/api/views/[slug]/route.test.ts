@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const incrementView = vi.fn(async () => 8);
-const getViews = vi.fn(async () => 7);
+const countRepoView = vi.fn(async () => 8);
+const getRepoViews = vi.fn(async () => 7);
 // Known repositories are matched ignoring case and returned with their canonical name.
 const getKnownRepository = vi.fn(async (name: string) => (name.toLowerCase() === 'asset-forge' ? { name: 'asset-forge' } : null));
 // The lookup that may call GitHub must never be used by this public route.
 const getRepositoryByName = vi.fn();
-vi.mock('@/app/utils/redis', () => ({ incrementView, getViews }));
+vi.mock('@/app/utils/repo-views', () => ({ countRepoView, getRepoViews }));
 vi.mock('@/app/utils/github', () => ({ getKnownRepository, getRepositoryByName }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
@@ -20,8 +20,8 @@ const post = async (slug: string, body: string) => {
 
 describe('/api/views/[slug]', () => {
   beforeEach(() => {
-    incrementView.mockClear();
-    getViews.mockClear();
+    countRepoView.mockClear();
+    getRepoViews.mockClear();
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -29,7 +29,7 @@ describe('/api/views/[slug]', () => {
     const response = await post('asset-forge', JSON.stringify({ uniqueId: VISITOR }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ views: 8 });
-    expect(incrementView).toHaveBeenCalledWith('asset-forge', VISITOR);
+    expect(countRepoView).toHaveBeenCalledWith('asset-forge', VISITOR);
   });
 
   it.each([
@@ -41,7 +41,7 @@ describe('/api/views/[slug]', () => {
   ])('rejects %s without writing to Redis', async (_label, slug, body, status) => {
     const response = await post(slug, body);
     expect(response.status).toBe(status);
-    expect(incrementView).not.toHaveBeenCalled();
+    expect(countRepoView).not.toHaveBeenCalled();
   });
 
   it('reads the count only for published repositories', async () => {
@@ -49,13 +49,13 @@ describe('/api/views/[slug]', () => {
     expect((await GET(new Request('http://localhost/api/views/asset-forge'), ctx('asset-forge'))).status).toBe(200);
     expect((await GET(new Request('http://localhost/api/views/nope'), ctx('nope'))).status).toBe(404);
     expect((await GET(new Request('http://localhost/api/views/a%2Fb'), ctx('a/b'))).status).toBe(400);
-    expect(getViews).toHaveBeenCalledTimes(1);
+    expect(getRepoViews).toHaveBeenCalledTimes(1);
   });
 
   it('counts every casing of the URL under the canonical name and never asks GitHub', async () => {
     const response = await post('Asset-Forge', JSON.stringify({ uniqueId: VISITOR }));
     expect(response.status).toBe(200);
-    expect(incrementView).toHaveBeenCalledWith('asset-forge', VISITOR);
+    expect(countRepoView).toHaveBeenCalledWith('asset-forge', VISITOR);
     expect(getRepositoryByName).not.toHaveBeenCalled();
   });
 });

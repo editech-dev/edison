@@ -51,20 +51,67 @@ export function validateChatMessages(input: unknown, limits: ChatLimits = CHAT_L
   return { ok: true, value: messages };
 }
 
-/** Reads a JSON body, rejecting it before parsing when it exceeds `maxBytes`. */
-export async function readJsonBody(req: Request, maxBytes: number): Promise<Validation<unknown>> {
-  const declared = Number(req.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, status: 413, error: 'Request body too large' };
-  let text: string;
-  try {
-    text = await req.text();
-  } catch {
-    return { ok: false, status: 400, error: 'Invalid JSON body' };
+type FitLimits = ChatLimits & { maxBodyBytes: number };
+const TRUNCATED = '…';
+// Room for the rest of the JSON body (`chatId`, keys and quotes).
+const BODY_MARGIN_BYTES = 1024;
+
+/**
+ * Client side of the limits: the latest turns that the API accepts. Over-long messages are shortened, the oldest
+ * turns are dropped until the count, the characters and the encoded size fit, and the result opens with a user
+ * turn. Without it a long answer or a long session would make every later request fail with 413.
+ */
+export function fitMessagesToLimits(all: readonly ChatMessage[], limits: FitLimits = CHAT_LIMITS): ChatMessage[] {
+  const shorten = ({ role, content }: ChatMessage): ChatMessage => {
+    const max = role === 'user' ? limits.maxUserChars : limits.maxAssistantChars;
+    return { role, content: content.length > max ? content.slice(0, max - TRUNCATED.length) + TRUNCATED : content };
+  };
+  const recent = all.filter((m) => m.content.trim() !== '').slice(-limits.maxMessages).map(shorten);
+  const size = () => new TextEncoder().encode(JSON.stringify(recent)).length;
+  let chars = recent.reduce((sum, m) => sum + m.content.length, 0);
+  while (recent.length > 0 && (chars > limits.maxTotalChars || recent[0].role !== 'user' || size() > limits.maxBodyBytes - BODY_MARGIN_BYTES)) {
+    chars -= recent.shift()!.content.length;
   }
-  if (new TextEncoder().encode(text).length > maxBytes) return { ok: false, status: 413, error: 'Request body too large' };
+  return recent;
+}
+
+/**
+ * Reads a JSON body, rejecting it before parsing when it exceeds `maxBytes`. The body is read as a stream and
+ * cancelled as soon as it passes the limit, so a chunked upload without `Content-Length` is never fully buffered.
+ */
+export async function readJsonBody(req: Request, maxBytes: number): Promise<Validation<unknown>> {
+  const tooLarge = { ok: false, status: 413, error: 'Request body too large' } as const;
+  const invalid = { ok: false, status: 400, error: 'Invalid JSON body' } as const;
+  const declared = Number(req.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) return tooLarge;
+
+  const chunks: Uint8Array[] = [];
+  let received = 0;
   try {
-    return { ok: true, value: JSON.parse(text) };
+    const reader = req.body?.getReader();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return tooLarge;
+      }
+      chunks.push(value);
+    }
   } catch {
-    return { ok: false, status: 400, error: 'Invalid JSON body' };
+    return invalid;
+  }
+
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return invalid;
   }
 }

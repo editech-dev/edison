@@ -6,17 +6,10 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CHAT_UNAVAILABLE_MESSAGE, STREAM_ERROR_NOTICE } from '@/app/utils/chat-messages';
 import { generateVisitorId } from '@/app/utils/visitor-id';
+import { CHAT_LIMITS, LOG_CHAT_LIMITS, fitMessagesToLimits } from '@/app/utils/request-limits';
 
-// The server composes CyberStack's prompt; the browser only sends the latest turns, within the API limits.
-const MAX_SENT_MESSAGES = 30;
+// The server composes CyberStack's prompt; the browser only sends the latest turns that fit the API limits.
 const MAX_INPUT_CHARS = 2000;
-
-// Latest turns only, starting with a user turn (Gemini expects the conversation to open with the user).
-const recentTurns = <T extends { role: string }>(all: T[], max: number) => {
-  const recent = all.slice(-max);
-  while (recent.length > 1 && recent[0].role !== 'user') recent.shift();
-  return recent;
-};
 
 // --- Interfaces ---
 interface Message {
@@ -76,6 +69,8 @@ export default function ChatBotComponent() {
   // --- Send Message ---
   const handleSendMessage = async () => {
     if (userInput.trim() === '' || isLoading) return;
+    // Sending with the button disables it while it has the focus: keep the focus in the input instead.
+    textareaRef.current?.focus();
 
     const newUserMessage: Message = { role: 'user', content: userInput };
     const currentMessages = [...messages, newUserMessage];
@@ -92,7 +87,7 @@ export default function ChatBotComponent() {
           const response = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages: recentTurns(currentMessages, MAX_SENT_MESSAGES) })
+            body: JSON.stringify({ messages: fitMessagesToLimits(currentMessages, CHAT_LIMITS) })
           });
 
           if (!response.ok) {
@@ -151,7 +146,7 @@ export default function ChatBotComponent() {
         fetch('/api/log-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chatId: getChatId(), messages: updatedMessages.slice(-60) })
+          body: JSON.stringify({ chatId: getChatId(), messages: fitMessagesToLimits(updatedMessages, LOG_CHAT_LIMITS) })
         }).catch(err => console.error("Error logging chat:", err));
 
         return updatedMessages;

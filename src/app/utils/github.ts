@@ -307,6 +307,20 @@ const scheduleRefresh = () => {
   }
 };
 
+/**
+ * Admin trigger: refreshes now, in the background, whatever the snapshot age. The refresh lock still
+ * prevents two runs at once and the per-run translation cap still applies. Returns false when no
+ * request scope is available to schedule it.
+ */
+export const triggerRefresh = (): boolean => {
+  try {
+    after(() => refreshPublicRepositories());
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 // --- REFRESH (background) ---
 const fetchRepositoryList = async (): Promise<GitHubRepository[]> => {
   const url = `${GITHUB_API_BASE_URL}/users/${REPO_OWNER}/repos?type=public&sort=updated&per_page=100`;

@@ -473,4 +473,15 @@ describe('github repositories: background refresh', () => {
     expect(store.has('github:translation-failure:alpha')).toBe(false);
     expect(snapshot?.retryAt).toBe(new Date('2026-11-16T11:00:00Z').getTime());
   });
+
+  it('triggerRefresh schedules a refresh even when the snapshot is fresh; the lock keeps runs single', async () => {
+    store.set(SNAPSHOT_KEY, { generatedAt: Date.now(), complete: true, repos: [bilingual('alpha')] });
+    const { triggerRefresh } = await load();
+
+    expect(triggerRefresh()).toBe(true);
+    expect(triggerRefresh()).toBe(true);
+    expect(scheduled).toHaveLength(2);
+    const results = await Promise.all(scheduled.map((run) => run()));
+    expect(results.filter(Boolean)).toHaveLength(1);
+  });
 });

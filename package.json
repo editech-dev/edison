@@ -14,7 +14,8 @@
     "redis:up": "docker compose up -d redis",
     "redis:down": "docker compose down",
     "redis:seed": "bun scripts/redis-seed.ts",
-    "translations:export": "bun scripts/translations-export.ts"
+    "translations:export": "bun scripts/translations-export.ts",
+    "repos:refresh": "bun scripts/repos-refresh.ts"
   },
   "dependencies": {
     "@google/genai": "3.7.0",

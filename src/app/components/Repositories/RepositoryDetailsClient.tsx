@@ -61,7 +61,10 @@ export default function RepositoryDetailsClient({ repoDetails, initialViews }: R
   }, []);
 
   // Image component replacement for relative paths inside README
-  const ImageComponent = ({ className, alt, src, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) => {
+  // `node` (react-markdown's syntax tree) is dropped so it never reaches the DOM.
+  const ImageComponent = ({ className, alt, src, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) => {
+    const props = { ...rest };
+    delete props.node;
     const defaultBranch = 'main';
     let finalSrc = src;
 

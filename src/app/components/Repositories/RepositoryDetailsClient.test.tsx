@@ -16,6 +16,8 @@ const README = [
   '',
   '- [x] done',
   '- [ ] pending',
+  '',
+  '![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)',
 ].join('\n');
 
 const repo: BilingualRepository = {
@@ -47,5 +49,12 @@ describe('RepositoryDetailsClient README', () => {
     expect(container.querySelector('del')?.textContent).toBe('old');
     expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
     expect(container.textContent).not.toContain('| :--- |');
+  });
+
+  it('never leaks the markdown `node` prop to the DOM, images included', () => {
+    const { container } = render(<RepositoryDetailsClient repoDetails={repo} initialViews={0} />);
+
+    expect(screen.getByRole('img', { name: 'License: MIT' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[node]')).toHaveLength(0);
   });
 });

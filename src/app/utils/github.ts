@@ -412,7 +412,7 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
 }
 
 // --- READ (request path) ---
-// `scheduleRefreshIfStale` is only passed by routes that declare `maxDuration = 60` (/repositories and
+// `scheduleRefreshIfStale` is only passed by routes that declare `maxDuration = 60` (/repositories, /api/chat and
 // /api/agent-context), so the background refresh never runs inside a short default function limit.
 export const getPublicRepositories = cache(async (scheduleRefreshIfStale = false): Promise<BilingualRepository[]> => {
   if (!REPO_OWNER) {
@@ -435,6 +435,31 @@ const findByName = <T extends { name: string }>(items: T[], repoName: string): T
   return items.find((item) => item.name === repoName) ?? items.find((item) => item.name.toLowerCase() === lower);
 };
 
+// Local lookup only (snapshot, per-repo cache, static fallback): never calls GitHub. `final` is true when the
+// snapshot exists, because then it is the whole published list and a miss means "does not exist".
+const findLocalRepository = cache(async (repoName: string): Promise<{ repo: BilingualRepository | null; final: boolean }> => {
+  // The snapshot is the published list: what is not in it does not exist for visitors (deleted,
+  // private or filtered repositories), and unknown names never reach GitHub.
+  const snapshot = await readSnapshot();
+  if (snapshot) return { repo: findByName(snapshot.repos, repoName) ?? null, final: true };
+
+  // No snapshot yet (first deploy, Redis empty or unavailable).
+  const cachedRepo: BilingualRepository | null = await getCachedData(`github:repo:bilingual:${repoName}`);
+  if (cachedRepo) return { repo: cachedRepo, final: true };
+
+  const fallbackEntry = findByName(Object.values(loadFallbackMap()), repoName);
+  return { repo: fallbackEntry ? fromFallback(fallbackEntry) : null, final: Boolean(fallbackEntry) };
+});
+
+/**
+ * A published repository known without calling GitHub (snapshot, cache or static fallback). For public
+ * write routes such as the view counter: an unknown name can never make the server spend its GitHub quota.
+ */
+export async function getKnownRepository(repoName: string): Promise<BilingualRepository | null> {
+  if (!REPO_OWNER || !isRepoSlug(repoName)) return null;
+  return (await findLocalRepository(repoName)).repo;
+}
+
 export const getRepositoryByName = cache(async (repoName: string): Promise<BilingualRepository | null> => {
   if (!REPO_OWNER) {
     console.error('Missing GITHUB_REPO_OWNER environment variable');
@@ -443,17 +468,8 @@ export const getRepositoryByName = cache(async (repoName: string): Promise<Bilin
   // An impossible name cannot exist on GitHub: answer 404 without calling it.
   if (!isRepoSlug(repoName)) return null;
 
-  // The snapshot is the published list: what is not in it does not exist for visitors (deleted,
-  // private or filtered repositories), and unknown names never reach GitHub.
-  const snapshot = await readSnapshot();
-  if (snapshot) return findByName(snapshot.repos, repoName) ?? null;
-
-  // No snapshot yet (first deploy, Redis empty or unavailable).
-  const cachedRepo: BilingualRepository | null = await getCachedData(`github:repo:bilingual:${repoName}`);
-  if (cachedRepo) return cachedRepo;
-
-  const fallbackEntry = findByName(Object.values(loadFallbackMap()), repoName);
-  if (fallbackEntry) return fromFallback(fallbackEntry);
+  const local = await findLocalRepository(repoName);
+  if (local.final) return local.repo;
 
   // Unknown everywhere: ask GitHub directly, briefly. 404 means it does not exist; any other
   // failure is an error (it must not be reported as "not found").

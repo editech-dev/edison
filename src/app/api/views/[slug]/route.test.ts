@@ -3,9 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const incrementView = vi.fn(async () => 8);
 const getViews = vi.fn(async () => 7);
-const getRepositoryByName = vi.fn(async (name: string) => (name === 'asset-forge' ? { name } : null));
+// Known repositories are matched ignoring case and returned with their canonical name.
+const getKnownRepository = vi.fn(async (name: string) => (name.toLowerCase() === 'asset-forge' ? { name: 'asset-forge' } : null));
+// The lookup that may call GitHub must never be used by this public route.
+const getRepositoryByName = vi.fn();
 vi.mock('@/app/utils/redis', () => ({ incrementView, getViews }));
-vi.mock('@/app/utils/github', () => ({ getRepositoryByName }));
+vi.mock('@/app/utils/github', () => ({ getKnownRepository, getRepositoryByName }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const VISITOR = '4f16e434-295c-4149-8fba-2aec82f95245';
@@ -47,5 +50,12 @@ describe('/api/views/[slug]', () => {
     expect((await GET(new Request('http://localhost/api/views/nope'), ctx('nope'))).status).toBe(404);
     expect((await GET(new Request('http://localhost/api/views/a%2Fb'), ctx('a/b'))).status).toBe(400);
     expect(getViews).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts every casing of the URL under the canonical name and never asks GitHub', async () => {
+    const response = await post('Asset-Forge', JSON.stringify({ uniqueId: VISITOR }));
+    expect(response.status).toBe(200);
+    expect(incrementView).toHaveBeenCalledWith('asset-forge', VISITOR);
+    expect(getRepositoryByName).not.toHaveBeenCalled();
   });
 });

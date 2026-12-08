@@ -1,33 +1,35 @@
 import { NextResponse } from 'next/server';
 import { incrementView, getViews } from '@/app/utils/redis';
-import { getRepositoryByName } from '@/app/utils/github';
+import { getKnownRepository } from '@/app/utils/github';
 import { isRepoSlug, isUuid, readJsonBody } from '@/app/utils/request-limits';
 
 type Context = { params: Promise<{ slug: string }> };
 
 const MAX_BODY_BYTES = 1024;
 
-/** The slug must look like a repository name and be a published repository: no arbitrary Redis keys. */
-async function checkSlug(slug: string | undefined): Promise<NextResponse | null> {
+/**
+ * The slug must look like a repository name and be a published repository: no arbitrary Redis keys, and the
+ * lookup never calls GitHub. Returns the repository's canonical name (one counter whatever the URL's casing).
+ */
+async function checkSlug(slug: string | undefined): Promise<{ name: string } | { error: NextResponse }> {
   if (!isRepoSlug(slug)) {
-    return NextResponse.json({ message: 'Invalid repository name' }, { status: 400 });
+    return { error: NextResponse.json({ message: 'Invalid repository name' }, { status: 400 }) };
   }
   try {
-    if (!(await getRepositoryByName(slug))) {
-      return NextResponse.json({ message: 'Repository not found' }, { status: 404 });
-    }
+    const repo = await getKnownRepository(slug);
+    if (!repo) return { error: NextResponse.json({ message: 'Repository not found' }, { status: 404 }) };
+    return { name: repo.name };
   } catch (error) {
-    console.error(`API Error checking repository ${slug}:`, error);
-    return NextResponse.json({ message: 'Repository lookup failed' }, { status: 503 });
+    console.error(`API Error checking repository ${slug}:`, error instanceof Error ? error.message : error);
+    return { error: NextResponse.json({ message: 'Repository lookup failed' }, { status: 503 }) };
   }
-  return null;
 }
 
 // POST: counts one view per visitor (uniqueId, a UUID kept in a cookie).
 export async function POST(request: Request, context: Context) {
-  const { slug } = await context.params;
-  const invalidSlug = await checkSlug(slug);
-  if (invalidSlug) return invalidSlug;
+  const checked = await checkSlug((await context.params).slug);
+  if ('error' in checked) return checked.error;
+  const slug = checked.name;
 
   const body = await readJsonBody(request, MAX_BODY_BYTES);
   if (!body.ok) return NextResponse.json({ message: body.error }, { status: body.status });
@@ -57,9 +59,9 @@ export async function POST(request: Request, context: Context) {
 
 // GET: current view count.
 export async function GET(_request: Request, context: Context) {
-  const { slug } = await context.params;
-  const invalidSlug = await checkSlug(slug);
-  if (invalidSlug) return invalidSlug;
+  const checked = await checkSlug((await context.params).slug);
+  if ('error' in checked) return checked.error;
+  const slug = checked.name;
 
   try {
     const views = await getViews(slug);

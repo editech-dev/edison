@@ -216,6 +216,18 @@ describe('github repositories: read path never waits on GitHub or Gemini', () =>
     expect((await getRepositoryByName('alpha'))?.name).toBe('alpha');
     expect(fakeFetch).not.toHaveBeenCalled();
   });
+  it('getKnownRepository (public write routes) never calls GitHub, even without a snapshot', async () => {
+    const { getKnownRepository } = await load();
+
+    // No snapshot, no cache and not in the fallback: unknown, and GitHub is not asked.
+    expect(await getKnownRepository('random-name-123')).toBeNull();
+    expect(fakeFetch).not.toHaveBeenCalled();
+
+    store.set(SNAPSHOT_KEY, { generatedAt: Date.now(), complete: true, repos: [bilingual('Edison-Dev')] });
+    const fresh = await load();
+    expect((await fresh.getKnownRepository('edison-dev'))?.name).toBe('Edison-Dev');
+    expect(fakeFetch).not.toHaveBeenCalled();
+  });
 });
 
 describe('github repositories: background refresh', () => {

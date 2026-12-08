@@ -62,6 +62,8 @@ export interface GitHubRepository {
   language: string | null;
   stargazers_count: number;
   updated_at: string;
+  /** Branch that relative README images and links resolve against (absent in older snapshots: `main`). */
+  default_branch?: string;
   private?: boolean;
   visibility?: string;
 }
@@ -186,6 +188,7 @@ const untranslated = (
   language: repo.language,
   stargazers_count: repo.stargazers_count,
   updated_at: repo.updated_at,
+  ...(repo.default_branch ? { default_branch: repo.default_branch } : {}),
   description: repo.description,
   originalLanguage,
   translated: false,
@@ -206,7 +209,7 @@ export async function processBilingualRepository(
   updatedAt: string,
   freshDescription: string | null,
   freshReadme: string | null,
-  { allowTranslation = true }: { allowTranslation?: boolean } = {}
+  { allowTranslation = true, defaultBranch }: { allowTranslation?: boolean; defaultBranch?: string } = {}
 ): Promise<{ repo: BilingualRepository; translated: boolean } | null> {
   const cacheKey = `github:repo:bilingual:${repoName}`;
   const cached: BilingualRepository | null = await getCachedData(cacheKey);
@@ -222,6 +225,7 @@ export async function processBilingualRepository(
     stargazers_count: stars,
     updated_at: updatedAt,
     description: freshDescription,
+    ...(defaultBranch ? { default_branch: defaultBranch } : {}),
   };
 
   // 1. Same text as the cached version: reuse its translations (zero AI cost), refresh metadata.
@@ -232,7 +236,7 @@ export async function processBilingualRepository(
       (cachedOriginalContent.readme || '') === cleanReadme
     ) {
       const refreshed = { ...cached, ...metadata };
-      if (cached.stargazers_count !== stars || cached.updated_at !== updatedAt) {
+      if (cached.stargazers_count !== stars || cached.updated_at !== updatedAt || cached.default_branch !== defaultBranch) {
         await cacheData(cacheKey, refreshed);
       }
       return { repo: refreshed, translated: false };
@@ -388,7 +392,7 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
         const result = await processBilingualRepository(
           repo.id, repo.name, repo.html_url, repo.language,
           repo.stargazers_count, repo.updated_at, repo.description, readme,
-          { allowTranslation }
+          { allowTranslation, defaultBranch: repo.default_branch }
         );
         if (result) {
           if (result.translated) translationsLeft--;
@@ -426,7 +430,7 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
       const known = knownVersion(repo.name);
       results[index] =
         known && hasSameText(known, repo.description, readme)
-          ? { ...known, stargazers_count: repo.stargazers_count, updated_at: repo.updated_at, html_url: repo.html_url }
+          ? { ...known, stargazers_count: repo.stargazers_count, updated_at: repo.updated_at, html_url: repo.html_url, ...(repo.default_branch ? { default_branch: repo.default_branch } : {}) }
           : untranslated(repo, readme, known?.originalLanguage);
     }
     repos.push(...results);

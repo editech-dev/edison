@@ -484,4 +484,18 @@ describe('github repositories: background refresh', () => {
     const results = await Promise.all(scheduled.map((run) => run()));
     expect(results.filter(Boolean)).toHaveLength(1);
   });
+
+  it('stores each repository default branch so relative README paths use it', async () => {
+    fetchMode.list = [repo('alpha', { default_branch: 'master' }), repo('beta', { default_branch: 'main' })];
+    const { refreshPublicRepositories } = await load();
+
+    const first = await refreshPublicRepositories();
+    expect(first!.repos.find((r) => r.name === 'alpha')!.default_branch).toBe('master');
+
+    // Unchanged text (no tokens) still refreshes the branch.
+    fetchMode.list = [repo('alpha', { default_branch: 'trunk' }), repo('beta', { default_branch: 'main' })];
+    const second = await refreshPublicRepositories();
+    expect(second!.repos.find((r) => r.name === 'alpha')!.default_branch).toBe('trunk');
+  });
 });
+

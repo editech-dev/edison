@@ -7,6 +7,8 @@ import { getAgentSystemInstruction } from '@/app/utils/agent-prompt';
 import { CHAT_LIMITS, readJsonBody, validateChatMessages, type ChatMessage } from '@/app/utils/request-limits';
 
 export const dynamic = 'force-dynamic';
+// The prompt may schedule the repository refresh (`after()`), which needs the 60 s limit.
+export const maxDuration = 60;
 
 // Always the up-to-date Lite alias (same model as the repository translations).
 const GEMINI_MODEL = 'gemini-flash-lite-latest';

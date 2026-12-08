@@ -80,7 +80,7 @@ export default function RepositoriesListClient({ repos, viewsData }: Repositorie
       >
         <div>
           <div className="flex justify-between items-start mb-3">
-            <h3 className="text-xl font-semibold font-sans">
+            <h3 className="min-w-0 text-xl font-semibold font-sans">
               <Link 
                 href={`/repositories/${repo.name}`} 
                 className="text-green-400 hover:text-green-300 hover:underline break-words rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-green-400 focus-visible:ring-offset-zinc-900"

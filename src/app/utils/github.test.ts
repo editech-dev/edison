@@ -266,8 +266,8 @@ describe('github repositories: background refresh', () => {
     expect(store.get(SNAPSHOT_KEY)).toEqual(snapshot);
   });
 
-  it('keeps the previous translation when Gemini returns 503, and marks the snapshot incomplete', async () => {
-    const previous = { ...bilingual('alpha', 'old readme '.repeat(20)), stargazers_count: 1 };
+  it('keeps the previous translation when Gemini returns 503 and the text did not change', async () => {
+    const previous = { ...bilingual('alpha'), stargazers_count: 1 };
     store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [previous] });
     translation.failing = true;
     const { refreshPublicRepositories } = await load();
@@ -280,6 +280,69 @@ describe('github repositories: background refresh', () => {
     expect(alpha.stargazers_count).toBe(3); // metadata updated
     // Nothing half-translated was stored per repository.
     expect(store.has('github:repo:bilingual:alpha')).toBe(false);
+  });
+
+  // --- An updated README never stays old ---
+  it('publishes the new README when it changed and Gemini fails, never the old one', async () => {
+    const previous = bilingual('alpha', 'old readme '.repeat(20));
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [previous] });
+    translation.failing = true;
+    const { refreshPublicRepositories } = await load();
+
+    const snapshot = await refreshPublicRepositories();
+
+    const alpha = snapshot!.repos.find((r) => r.name === 'alpha')!;
+    expect(alpha.en.readme).toBe(README);
+    expect(alpha.es.readme).toBe(README); // original text until the translation exists
+    expect(alpha.translated).toBe(false);
+    expect(alpha.originalLanguage).toBe('en'); // kept from the previous version
+    expect(snapshot?.complete).toBe(false); // translation retried later
+    expect(store.has('github:repo:bilingual:alpha')).toBe(false); // the placeholder is not a translation
+  });
+
+  it('publishes the new README when it changed but the translation budget is spent', async () => {
+    const names = Array.from({ length: 7 }, (_, i) => `repo${i}`);
+    fetchMode = { list: names.map((n) => repo(n)), readmes: Object.fromEntries(names.map((n) => [n, `${n} new `.repeat(30)])) };
+    const old = names.map((n) => bilingual(n, `${n} old `.repeat(30)));
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: old });
+    const { refreshPublicRepositories } = await load();
+
+    const snapshot = await refreshPublicRepositories();
+
+    for (const name of names) {
+      const current = snapshot!.repos.find((r) => r.name === name)!;
+      expect(current.en.readme).toBe(`${name} new `.repeat(30));
+    }
+    expect(snapshot!.repos.filter((r) => r.translated === false)).toHaveLength(2); // 5 translated, 2 pending
+  });
+
+  it('translates changed published READMEs before new repositories, keeping GitHub order', async () => {
+    const newcomers = Array.from({ length: 5 }, (_, i) => `new${i}`);
+    const list = [...newcomers.map((n) => repo(n)), repo('alpha')];
+    fetchMode = { list, readmes: { ...Object.fromEntries(newcomers.map((n) => [n, README])), alpha: 'changed '.repeat(30) } };
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [bilingual('alpha')] });
+    const { refreshPublicRepositories } = await load();
+
+    const snapshot = await refreshPublicRepositories();
+
+    expect(snapshot!.repos.map((r) => r.name)).toEqual([...newcomers, 'alpha']);
+    expect(snapshot!.repos.find((r) => r.name === 'alpha')!.es.readme).toBe(`[es] ${'changed '.repeat(30)}`);
+    expect(snapshot!.repos.filter((r) => r.translated === false)).toHaveLength(1);
+  });
+
+  it('replaces the untranslated README once the translation succeeds', async () => {
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [bilingual('alpha', 'old readme '.repeat(20))] });
+    translation.failing = true;
+    const { refreshPublicRepositories } = await load();
+    await refreshPublicRepositories();
+
+    translation.failing = false;
+    store.delete('github:translation-failure:alpha');
+    const snapshot = await refreshPublicRepositories();
+
+    const alpha = snapshot!.repos.find((r) => r.name === 'alpha')!;
+    expect(alpha.translated).not.toBe(false);
+    expect(alpha.es.readme).toBe(`[es] ${README}`);
   });
 
   it('keeps the previous snapshot untouched when GitHub fails', async () => {

@@ -5,8 +5,10 @@
 //   snapshot (even when stale) or from the static bilingual fallback. They never call Gemini, and
 //   only call GitHub (with a short timeout) for a single repository that is not known anywhere.
 // - REFRESH (background, via `after()`): refreshPublicRepositories fetches GitHub, translates what
-//   changed with Gemini and stores a new snapshot. A failed translation is never stored: the
-//   previous version is kept and the snapshot is marked incomplete so it is retried later.
+//   changed with Gemini and stores a new snapshot. A failed translation is never stored. If the text
+//   did not change, the previous version is kept; if it changed, the new original text is published in
+//   both languages until the translation succeeds (an updated README never stays old). Either way the
+//   snapshot is marked incomplete so the translation is retried later.
 import { cache } from 'react';
 import { isRepoSlug } from './request-limits';
 import { after } from 'next/server';
@@ -15,6 +17,7 @@ import fs from 'fs';
 import { createHash } from 'crypto';
 import path from 'path';
 import { detectLanguage, translateText } from './translation';
+import { detectLanguageLocal } from './language';
 
 // --- Variables de Entorno y Constantes ---
 const GITHUB_API_BASE_URL = process.env.GITHUB_API_URL || 'https://api.github.com';
@@ -171,7 +174,12 @@ const getFallbackRepositories = (): BilingualRepository[] =>
     .filter((entry) => (entry[entry.originalLanguage]?.readme?.length ?? 0) >= MIN_README_LENGTH)
     .map(fromFallback);
 
-const untranslated = (repo: GitHubRepository, readme: string | null): BilingualRepository => ({
+// The original text in both languages until a real translation exists (never stored as one).
+const untranslated = (
+  repo: GitHubRepository,
+  readme: string | null,
+  originalLanguage: 'es' | 'en' = detectLanguageLocal(`${repo.description ?? ''}\n\n${readme ?? ''}`)
+): BilingualRepository => ({
   id: repo.id,
   name: repo.name,
   html_url: repo.html_url,
@@ -179,7 +187,7 @@ const untranslated = (repo: GitHubRepository, readme: string | null): BilingualR
   stargazers_count: repo.stargazers_count,
   updated_at: repo.updated_at,
   description: repo.description,
-  originalLanguage: 'en',
+  originalLanguage,
   translated: false,
   es: { description: repo.description, readme },
   en: { description: repo.description, readme },
@@ -269,6 +277,12 @@ export async function processBilingualRepository(
   return { repo: result, translated: true };
 }
 
+// True when a stored version was made from this same original text.
+const hasSameText = (known: BilingualRepository, description: string | null, readme: string | null) => {
+  const original = known[known.originalLanguage];
+  return (original?.description || '') === (description || '') && (original?.readme || '') === (readme || '');
+};
+
 // --- Snapshot helpers ---
 const isSnapshot = (value: unknown): value is RepositoriesSnapshot =>
   Boolean(value && typeof value === 'object' && Array.isArray((value as RepositoriesSnapshot).repos));
@@ -326,6 +340,17 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
     const previous = await readSnapshot();
     const previousByName = new Map(previous?.repos.map((repo) => [repo.name, repo]) ?? []);
     const fallback = loadFallbackMap();
+    const knownVersion = (name: string) =>
+      previousByName.get(name) ?? (fallback[name] ? fromFallback(fallback[name]) : undefined);
+
+    // Published repositories whose text changed get the translation budget first; the snapshot keeps
+    // GitHub's order.
+    const changed = (item: (typeof valid)[number]) => {
+      const known = knownVersion(item.repo.name);
+      return Boolean(known && !hasSameText(known, item.repo.description, item.readme));
+    };
+    const order = valid.map((_, index) => index).sort((a, b) => Number(changed(valid[b])) - Number(changed(valid[a])));
+    const results: BilingualRepository[] = new Array(valid.length);
 
     const repos: BilingualRepository[] = [];
     let translationsLeft = MAX_TRANSLATIONS_PER_REFRESH;
@@ -335,7 +360,8 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
       retryAt = retryAt === undefined ? at : Math.min(retryAt, at);
     };
 
-    for (const { repo, readme } of valid) {
+    for (const index of order) {
+      const { repo, readme } = valid[index];
       const hash = textHash(repo.description, readme);
       const failureKey = `${FAILURE_KEY_PREFIX}${repo.name}`;
       const storedFailure: TranslationFailure | null = await getCachedData(failureKey);
@@ -353,7 +379,7 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
         if (result) {
           if (result.translated) translationsLeft--;
           if (storedFailure) await deleteCachedData(failureKey); // resolved, or the text changed
-          repos.push(result.repo);
+          results[index] = result.repo;
           continue;
         }
         // Needs a translation that this run could not do.
@@ -382,13 +408,14 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
         }
       }
 
-      const known = previousByName.get(repo.name) ?? (fallback[repo.name] && fromFallback(fallback[repo.name]));
-      repos.push(
-        known
+      // Not translated in this run: keep the previous version only if its text is still current.
+      const known = knownVersion(repo.name);
+      results[index] =
+        known && hasSameText(known, repo.description, readme)
           ? { ...known, stargazers_count: repo.stargazers_count, updated_at: repo.updated_at, html_url: repo.html_url }
-          : untranslated(repo, readme)
-      );
+          : untranslated(repo, readme, known?.originalLanguage);
     }
+    repos.push(...results);
 
     const snapshot: RepositoriesSnapshot = {
       generatedAt: Date.now(),

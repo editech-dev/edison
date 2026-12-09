@@ -18,19 +18,19 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://editech.dev"),
   title: {
-    default: "Edison Dev | Full-Stack Software Engineer",
+    default: "Edison Dev | AI, Data, Full-Stack & Cybersecurity",
     template: "%s | Edison Dev",
   },
-  description: "Portfolio of Edison Isaza, full-stack software engineer: secure, data-driven web and mobile platforms, with AI, cloud and cybersecurity.",
-  keywords: ["Full Stack Developer", "Software Engineer", "Secure by Design", "DevSecOps", "Cybersecurity", "Data & AI", "React", "Next.js", "Edison Dev"],
+  description: "Portfolio of Edison Isaza: AI prompt engineering, data engineering, machine learning, full-stack development, cloud, DevSecOps, cybersecurity and pentesting.",
+  keywords: ["AI Prompt Engineering", "Data Engineering", "Machine Learning", "Full Stack Developer", "Software Engineer", "Cloud Solutions", "DevSecOps", "Cybersecurity", "Pentesting", "React", "Next.js", "Edison Dev"],
   authors: [{ name: "Edison Dev" }],
   creator: "Edison Dev",
   openGraph: {
     type: "website",
     locale: "en_US",
     url: "/",
-    title: "Edison Dev | Full-Stack Software Engineer",
-    description: "Full-stack software engineer: secure, data-driven systems with AI, cloud and cybersecurity.",
+    title: "Edison Dev | AI, Data, Full-Stack & Cybersecurity",
+    description: "AI prompt engineering, data engineering, machine learning, full-stack development, cloud, DevSecOps, cybersecurity and pentesting.",
     siteName: "Edison Dev",
     images: [
       {
@@ -43,8 +43,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Edison Dev | Full-Stack Software Engineer",
-    description: "Full-stack software engineer: secure, data-driven systems with AI, cloud and cybersecurity.",
+    title: "Edison Dev | AI, Data, Full-Stack & Cybersecurity",
+    description: "AI prompt engineering, data engineering, machine learning, full-stack development, cloud, DevSecOps, cybersecurity and pentesting.",
     images: ["/og-image.png"],
   },
   robots: {

@@ -1,8 +1,8 @@
 {
   "personal": {
     "name": "Edison Esteban Isaza López",
-    "title_es": "AI Prompt Engineering | Data Engineering & Analysis | Machine Learning | Full-Stack Development | Cloud & DevSecOps",
-    "title_en": "AI Prompt Engineering | Data Engineering & Analysis | Machine Learning | Full-Stack Development | Cloud & DevSecOps",
+    "title_es": "Desarrollador de Software Full Stack | Seguridad desde el diseño (AppSec · DevSecOps · OT) | Datos e IA para decidir",
+    "title_en": "Full-Stack Software Engineer | Secure by Design (AppSec · DevSecOps · OT) | Data & AI for Decision-Making",
     "contact": {
       "email": "edisonisaza@gmail.com",
       "phone": "+57 322 375 2131",
@@ -12,8 +12,8 @@
       "location_es": "Medellín, Colombia",
       "location_en": "Medellin, Colombia"
     },
-    "summary_es": "Desarrollador Full-Stack con una sólida experiencia en el diseño, desarrollo e implementación de aplicaciones web (Python, Django, React, Angular) y móviles nativas/híbridas (Android Kotlin, Flutter, React Native). Ha evolucionado su perfil integrando capacidades avanzadas en Análisis de Datos (Power BI), Ingeniería de Datos (pipelines ETL automatizados) y despliegue de modelos de Machine Learning (IA conversacional, RAG, agentes y algoritmos de trading predictivos). Su experiencia abarca la automatización de procesos complejos (Python, VB), administración de sistemas e infraestructura cloud (AWS, Azure, Docker, Kubernetes) y ciberseguridad, garantizando soluciones robustas, escalables y seguras que optimizan el rendimiento operativo.",
-    "summary_en": "Full-Stack Developer with a proven track record in the design, development, and deployment of robust web applications (Python, Django, React, Angular) and mobile platforms (native Android Kotlin, Flutter, React Native). Specialized in integrating Data Engineering (ETL pipeline automation), Data Analysis (Power BI dashboard design), and Machine Learning implementations (conversational AI, RAG architectures, autonomous agents, and algorithmic trading models). Strong expertise in workflow automation (Python, VB), system administration, cloud infrastructure (AWS, Azure, Docker, Kubernetes), and cybersecurity practices, delivering high-performance, secure, and scalable strategic solutions."
+    "summary_es": "Soy desarrollador de software con 13 años de experiencia aplicando ingeniería de software y de datos, y mi trabajo es construir y mantener sistemas críticos: los diseño, los aseguro y los mejoro con datos. Desarrollo aplicaciones web y móviles de punta a punta (Python, Django, React, Next.js, Kotlin, Flutter, React Native) y pienso la arquitectura con la seguridad dentro desde el inicio: gestión de secretos, autenticación que falla cerrada, dependencias controladas y CI/CD. Esa seguridad la aplico todos los días en infraestructura crítica —centros de control de tránsito de Medellín, instalaciones del Ejército Nacional y subestaciones eléctricas en Panamá—, donde integro videovigilancia, control de acceso (C•CURE 9000, SecurOS Nivel 3) y monitoreo con IBM Intelligent Operations Center, y la pongo a prueba en mi propio laboratorio con escaneos preventivos y pruebas de penetración (Kali Linux, OpenVAS, Nmap, Metasploit). Para decidir uso datos: pipelines ETL, Power BI, Machine Learning e IA (RAG, agentes, algoritmos de trading) sobre AWS, Azure y Google Cloud. Mi método es siempre el mismo: ordeno la información, detecto las necesidades y actúo sobre ellas con especificaciones claras y metodologías ágiles.",
+    "summary_en": "I'm a software engineer with 13 years of experience, and my job is to build and run critical systems: I design them, secure them and improve them with data. I develop end-to-end web and mobile applications (Python, Django, React, Next.js, Kotlin, Flutter, React Native) and I design the architecture with security built in from the start: secrets management, fail-closed authentication, controlled dependencies and CI/CD. I apply that security every day to critical infrastructure —Medellín's traffic control centers, Colombian National Army facilities and power substations in Panama— where I integrate video surveillance, access control (C•CURE 9000, SecurOS Level 3) and monitoring with IBM Intelligent Operations Center, and I put it to the test in my own lab with preventive scans and penetration testing (Kali Linux, OpenVAS, Nmap, Metasploit). I make decisions with data: ETL pipelines, Power BI, Machine Learning and AI (RAG, agents, trading algorithms) on AWS, Azure and Google Cloud. My method is always the same: organize the information, identify the needs and act on them with clear specifications and agile practices."
   },
   "experience": [
     {
@@ -41,7 +41,7 @@
     },
     {
       "company": "Jonyco Latam",
-      "role_es": "Ingeniero de Datos / Machine Learning",
+      "role_es": "Data Engineer / Machine Learning Engineer",
       "role_en": "Data Engineer / Machine Learning Engineer",
       "dates_es": "Febrero 2025 – Abril 2025",
       "dates_en": "February 2025 – April 2025",
@@ -170,11 +170,17 @@
   "education": [
     {
       "institution": "Holberton School",
-      "degree_es": "Desarrollador de Software Full-Stack",
-      "degree_en": "Full-Stack Software Engineering Program",
+      "degree_es": "Programa de Desarrollo de Software Full Stack — etapa Fundamentos (9 meses)",
+      "degree_en": "Full-Stack Software Engineering Program — Foundations (9 months)",
       "year": "2020 – 2021",
       "description_es": "Formación intensiva basada en proyectos, cubriendo algoritmos (C), estructuras de datos, desarrollo backend (Python, Flask, SQL, APIs REST) y frontend (JavaScript, React). Proyectos clave: Clon de AirBnB, Shell simple, Árboles de búsqueda binaria.",
       "description_en": "Project-based software engineering program covering systems programming (C), data structures, web backend (Python, MySQL, Flask, REST APIs), and frontend (JavaScript, React). Key projects: AirBnB clone, custom command line Shell, binary tree search algorithms."
+    },
+    {
+      "institution": "DSTEAM Seguridad",
+      "degree_es": "Curso Hacking Ético y Defensa en Profundidad (e-learning, preparación para la certificación CODSP)",
+      "degree_en": "Ethical Hacking and Defense in Depth course (e-learning, CODSP certification track)",
+      "year": "2019"
     },
     {
       "institution": "Colegio Militar José María Córdoba",
@@ -202,7 +208,8 @@
           "Automatización de Procesos (Python, VB, Bash, n8n)",
           "Power BI",
           "SQL (PostgreSQL, MySQL, SQL Server, DB2, AWS Redshift)",
-          "NoSQL, Supabase & Caching (MongoDB, Redis, Firebase)"
+          "NoSQL, Supabase & Caching (MongoDB, Redis, Firebase)",
+          "Metodología: SDD (desarrollo guiado por especificaciones) y Scrum"
         ]
       },
       {
@@ -225,6 +232,7 @@
         "name": "Redes, Seguridad e Infraestructura Física",
         "items": [
           "Redes: Cisco, HP, Routing & Switching, Redes inalámbricas (Ubiquiti, Redline, Alvarion)",
+          "Desarrollo seguro: AppSec, DevSecOps, gestión de secretos y de dependencias",
           "Ciberseguridad: Kali Linux, Wireshark, Nmap, Metasploit, Nessus, Pentesting, OpenVAS",
           "Sistemas de Seguridad: Milestone, Genetec, Securos (Nivel 3), Avigilon, Access Control (C•CURE 9000, BioStar)"
         ]
@@ -248,7 +256,8 @@
           "Workflow Automation (Python, VB, Bash, n8n)",
           "Power BI",
           "SQL (PostgreSQL, MySQL, SQL Server, DB2, AWS Redshift)",
-          "NoSQL, Supabase & Caching (MongoDB, Redis, Firebase)"
+          "NoSQL, Supabase & Caching (MongoDB, Redis, Firebase)",
+          "Methodology: SDD (spec-driven development) and Scrum"
         ]
       },
       {
@@ -271,7 +280,8 @@
         "name": "Networking, Security & Physical Systems",
         "items": [
           "Networking: Cisco, HP, Routing & Switching, Wireless Links (Ubiquiti, Redline, Alvarion)",
-          "Cybersecurity: Kali Linux, Wireshark, Nmap, Metasploit, Nessus, Penetration Testing",
+          "Secure development: AppSec, DevSecOps, secrets and dependency management",
+          "Cybersecurity: Kali Linux, Wireshark, Nmap, Metasploit, Nessus, Penetration Testing, OpenVAS",
           "Security Infrastructure: Milestone, Genetec, Securos (Level 3), Avigilon, Access Control (C•CURE 9000, BioStar)"
         ]
       }

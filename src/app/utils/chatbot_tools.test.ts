@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { executeChatbotTool } from './chatbot_tools';
 import { getRepositoryByName, getPublicRepositories } from '@/app/utils/github';
+import { getCvProfile } from '@/app/utils/redis';
 
 const README = 'Long README '.repeat(200);
 const alpha = {
@@ -18,6 +19,18 @@ vi.mock('@/app/utils/redis', () => ({ getCvProfile: vi.fn(async () => ({})) }));
 vi.mock('@/app/utils/repo-views', () => ({ getRepoViews: vi.fn(async () => 3) }));
 
 describe('chatbot tools', () => {
+  it('gives the assistant the cybersecurity skills of the real profile', async () => {
+    const actual = await vi.importActual<typeof import('@/app/utils/redis')>('@/app/utils/redis');
+    vi.mocked(getCvProfile).mockResolvedValueOnce(await actual.getCvProfile());
+
+    const profile = (await executeChatbotTool('getProfileInfo', {})) as {
+      skills: { categories_es: { name: string; items: string[] }[]; categories_en: { name: string }[] };
+    };
+    const cyber = profile.skills.categories_es.find((category) => category.name === 'Ciberseguridad');
+    expect(cyber?.items.join(' ')).toMatch(/Pentesting[^]*DevSecOps[^]*Seguridad física/);
+    expect(profile.skills.categories_en.map((category) => category.name)).toContain('Cybersecurity');
+  });
+
   it('reads the README of a published repository only (no private or unknown ones)', async () => {
     const published = (await executeChatbotTool('getRepositoryReadme', { repoName: 'alpha' })) as { readmePreview: string };
     expect(published.readmePreview.length).toBeLessThanOrEqual(803);

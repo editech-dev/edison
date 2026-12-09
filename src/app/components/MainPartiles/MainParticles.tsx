@@ -15,8 +15,9 @@ export const MainParticles = () => {
       </h1>
 
       <div className="my-16 text-center animate-fade-in">
-        <p className="text-sm text-white ">
-          I am a full stack software developer, with knowledge of ethical hacking
+        <p className="max-w-xl px-6 text-sm text-white">
+          I&apos;m a software engineer. I build and run critical systems: I design them, secure them and improve
+          them with data.
         </p>
       </div>
     </main>

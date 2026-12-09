@@ -52,7 +52,7 @@ export async function getRepositoryReadme(repoName: string) {
 export const chatbotToolDeclarations: any[] = [
   {
     name: 'getProfileInfo',
-    description: 'Retrieves Edison Isaza\'s professional profile details including skills, work experience (representing LinkedIn data), biography, and contact channels (email, whatsapp, linkedin URL).',
+    description: 'Retrieves Edison Isaza\'s professional profile details including skills, work experience (representing LinkedIn data), biography, and contact channels (email, WhatsApp username, LinkedIn URL).',
     parameters: {
       type: 'OBJECT',
       properties: {},

@@ -419,13 +419,8 @@ export default function ProfessionalCvPdf({
               </Link>
             </View>
             <View style={styles.contactBlock}>
-              <Text style={styles.contactLabel}>{t('Teléfono', 'Phone')}</Text>
-              <Link
-                src={`tel:${personal.contact.phone.replace(/[\s-]/g, '')}`}
-                style={styles.contactLink}
-              >
-                {personal.contact.phone}
-              </Link>
+              <Text style={styles.contactLabel}>WhatsApp</Text>
+              <Text style={styles.contactValue}>{personal.contact.whatsapp}</Text>
             </View>
             <View style={styles.contactBlock}>
               <Text style={styles.contactLabel}>LinkedIn</Text>

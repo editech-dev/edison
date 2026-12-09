@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FaEnvelope, 
-  FaPhone, 
+  FaWhatsapp, 
   FaMapMarkerAlt, 
   FaLinkedin, 
   FaGithub, 
@@ -142,10 +142,8 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
                 </a>
               </div>
               <div className="contact-item flex items-center gap-2">
-                <FaPhone className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
-                <a href={`tel:${personal.contact.phone}`} className="hover:text-green-300 transition-colors">
-                  {personal.contact.phone}
-                </a>
+                <FaWhatsapp className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
+                <span>WhatsApp: {personal.contact.whatsapp}</span>
               </div>
               <div className="contact-item flex items-center gap-2">
                 <FaMapMarkerAlt className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />

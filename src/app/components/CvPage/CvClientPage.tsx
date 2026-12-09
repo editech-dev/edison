@@ -315,7 +315,7 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
                 <ul className="certifications-grid grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   {currentCertifications.map((cert: string, index: number) => (
                     <li key={index} className="flex items-start gap-2 bg-zinc-900/30 border border-zinc-850 p-3 rounded-lg hover:border-green-500/10 text-zinc-300">
-                      <span className="text-green-500 font-bold no-print select-none">✓</span>
+                      <span className="text-green-500 font-bold no-print select-none" aria-hidden="true">✓</span>
                       <span>{cert}</span>
                     </li>
                   ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -91,71 +91,75 @@ export default function RepositoryDetailsClient({ repoDetails, initialViews }: R
   // Relative images and links of the README resolve against the repository's real default branch.
   const branch = repoDetails.default_branch || 'main';
 
-  // Image component replacement for relative paths inside README
-  // `node` (react-markdown's syntax tree) is dropped so it never reaches the DOM.
-  const ImageComponent = ({ className, alt, src, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) => {
-    const props = { ...rest };
-    delete props.node;
-    const defaultBranch = branch;
-    let finalSrc = src;
+  // README components are memoized: recreating them on every render (e.g. when the view count arrives) would make
+  // React remount the whole README and lose the focus inside it.
+  const componentsForRender = useMemo(() => {
+    // Image component replacement for relative paths inside README
+    // `node` (react-markdown's syntax tree) is dropped so it never reaches the DOM.
+    const ImageComponent = ({ className, alt, src, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) => {
+      const props = { ...rest };
+      delete props.node;
+      const defaultBranch = branch;
+      let finalSrc = src;
 
-    if (typeof src === 'string' && REPO_OWNER && repoDetails.name && !src.startsWith('http://') && !src.startsWith('https://')) {
-      const baseUrl = `https://raw.githubusercontent.com/${REPO_OWNER}/${repoDetails.name}/${defaultBranch}/`;
-      try {
-        const relativePath = src.startsWith('/') ? src.substring(1) : src;
-        finalSrc = new URL(relativePath, baseUrl).href;
-      } catch (e) {
-        console.error(`Error constructing URL for relative image src "${src}"`, e);
-        finalSrc = '#error-constructing-image-url';
+      if (typeof src === 'string' && REPO_OWNER && repoDetails.name && !src.startsWith('http://') && !src.startsWith('https://')) {
+        const baseUrl = `https://raw.githubusercontent.com/${REPO_OWNER}/${repoDetails.name}/${defaultBranch}/`;
+        try {
+          const relativePath = src.startsWith('/') ? src.substring(1) : src;
+          finalSrc = new URL(relativePath, baseUrl).href;
+        } catch (e) {
+          console.error(`Error constructing URL for relative image src "${src}"`, e);
+          finalSrc = '#error-constructing-image-url';
+        }
       }
-    }
 
-    const baseImageClasses = "rounded-md border border-zinc-700 my-4 max-w-full h-auto";
+      const baseImageClasses = "rounded-md border border-zinc-700 my-4 max-w-full h-auto";
 
-    return (
-      <img
-        src={finalSrc}
-        className={clsx(baseImageClasses, className)}
-        alt={alt || ''}
-        loading="lazy"
-        {...props}
-      />
-    );
-  };
+      return (
+        <img
+          src={finalSrc}
+          className={clsx(baseImageClasses, className)}
+          alt={alt || ''}
+          loading="lazy"
+          {...props}
+        />
+      );
+    };
 
-  const ReadmeLink = ({ href, ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { node?: unknown }) => {
-    const props = { ...rest };
-    delete props.node;
-    const LinkComponent = customMdxComponents.a;
-    return <LinkComponent href={readmeHref(href, REPO_OWNER, repoDetails.name, branch)} {...props} />;
-  };
+    const ReadmeLink = ({ href, ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { node?: unknown }) => {
+      const props = { ...rest };
+      delete props.node;
+      const LinkComponent = customMdxComponents.a;
+      return <LinkComponent href={readmeHref(href, REPO_OWNER, repoDetails.name, branch)} {...props} />;
+    };
 
-  const ReadmeBlockquote = ({ children, ...rest }: React.HTMLAttributes<HTMLElement> & { node?: unknown; 'data-alert'?: string }) => {
-    const props = { ...rest };
-    delete props.node;
-    const type = props['data-alert'] as AlertType | undefined;
-    if (!type || !ALERT_TYPES.includes(type)) {
-      const Quote = customMdxComponents.blockquote;
-      return <Quote {...props}>{children}</Quote>;
-    }
-    const { Icon, color, ...titles } = ALERTS[type];
-    return (
-      <div role="note" className={clsx('not-prose my-6 rounded-md border-l-4 bg-zinc-900/70 px-4 py-3', color)}>
-        <p className="flex items-center gap-2 font-semibold">
-          <Icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-          {titles[language]}
-        </p>
-        <div className="[&>p]:mt-2 [&>p:first-child]:mt-2">{children}</div>
-      </div>
-    );
-  };
+    const ReadmeBlockquote = ({ children, ...rest }: React.HTMLAttributes<HTMLElement> & { node?: unknown; 'data-alert'?: string }) => {
+      const props = { ...rest };
+      delete props.node;
+      const type = props['data-alert'] as AlertType | undefined;
+      if (!type || !ALERT_TYPES.includes(type)) {
+        const Quote = customMdxComponents.blockquote;
+        return <Quote {...props}>{children}</Quote>;
+      }
+      const { Icon, color, ...titles } = ALERTS[type];
+      return (
+        <div role="note" className={clsx('not-prose my-6 rounded-md border-l-4 bg-zinc-900/70 px-4 py-3', color)}>
+          <p className="flex items-center gap-2 font-semibold">
+            <Icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            {titles[language]}
+          </p>
+          <div className="[&>p]:mt-2 [&>p:first-child]:mt-2">{children}</div>
+        </div>
+      );
+    };
 
-  const componentsForRender = {
-    ...customMdxComponents,
-    img: ImageComponent,
-    a: ReadmeLink,
-    blockquote: ReadmeBlockquote,
-  };
+    return {
+      ...customMdxComponents,
+      img: ImageComponent,
+      a: ReadmeLink,
+      blockquote: ReadmeBlockquote,
+    };
+  }, [branch, repoDetails.name, language]);
 
   // Get active translated content, with fallback
   const content = repoDetails[language] || repoDetails.en || repoDetails.es || { description: repoDetails.description, readme: '' };

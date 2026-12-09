@@ -8,10 +8,12 @@
 //   changed with Gemini and stores a new snapshot. A failed translation is never stored. If the text
 //   did not change, the previous version is kept; if it changed, the new original text is published in
 //   both languages until the translation succeeds (an updated README never stays old). Either way the
-//   snapshot is marked incomplete so the translation is retried later.
+//   snapshot is marked incomplete so the translation is retried later. Saving a snapshot invalidates the
+//   cached repository pages, so the next visit renders it.
 import { cache } from 'react';
 import { isRepoSlug } from './request-limits';
 import { after } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getCachedData, cacheData, deleteCachedData, acquireLock, releaseLock } from '@/app/utils/redis';
 import fs from 'fs';
 import { createHash } from 'crypto';
@@ -442,6 +444,13 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
       repos,
     };
     await cacheData(SNAPSHOT_KEY, snapshot);
+    // The repository pages are cached (ISR, 1 h): invalidate them so the first visit after a refresh
+    // already sees the new snapshot instead of the previous rendering.
+    try {
+      revalidatePath('/repositories', 'layout');
+    } catch (err) {
+      console.error('[Github bilingual cache] Could not revalidate the repository pages:', err);
+    }
     console.log(
       `[Github bilingual cache] Snapshot refreshed: ${repos.length} repositories, ` +
         `${MAX_TRANSLATIONS_PER_REFRESH - translationsLeft} Gemini translations, pending retry: ${retryAt ? new Date(retryAt).toISOString() : 'none'}.`

@@ -46,6 +46,14 @@ vi.mock('next/server', () => ({
   }),
 }));
 
+// --- revalidatePath(): record calls (the refresh must invalidate the cached pages) ---
+const revalidated: Array<[string, string | undefined]> = [];
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn((path: string, type?: string) => {
+    revalidated.push([path, type]);
+  }),
+}));
+
 const README = 'A'.repeat(150);
 const SNAPSHOT_KEY = 'github:repos:public:snapshot';
 
@@ -237,6 +245,7 @@ describe('github repositories: background refresh', () => {
     store.clear();
     locks.clear();
     scheduled.length = 0;
+    revalidated.length = 0;
     translation.failing = false;
     translation.quota = false;
     process.env.GITHUB_REPO_OWNER = 'owner';
@@ -345,6 +354,15 @@ describe('github repositories: background refresh', () => {
     expect(alpha.es.readme).toBe(`[es] ${README}`);
   });
 
+  it('invalidates the cached repository pages once the new snapshot is saved', async () => {
+    const { refreshPublicRepositories } = await load();
+
+    await refreshPublicRepositories();
+
+    // Without this, the first visit after a refresh is served the old cached page (ISR, 1 h).
+    expect(revalidated).toEqual([['/repositories', 'layout']]);
+  });
+
   it('keeps the previous snapshot untouched when GitHub fails', async () => {
     const previous = { generatedAt: 0, complete: true, repos: [bilingual('alpha')] };
     store.set(SNAPSHOT_KEY, previous);
@@ -353,6 +371,7 @@ describe('github repositories: background refresh', () => {
 
     expect(await refreshPublicRepositories()).toBeNull();
     expect(store.get(SNAPSHOT_KEY)).toEqual(previous);
+    expect(revalidated).toEqual([]); // nothing new to show
   });
 
   it('does not retry GitHub on every request during an outage (lock acts as cooldown)', async () => {

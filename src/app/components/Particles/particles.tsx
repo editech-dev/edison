@@ -44,23 +44,13 @@ export default function ShellCodeRain({
   const mousePosition = useMousePosition();
   const mouse = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const canvasSize = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+  const frame = useRef<number | null>(null);
+  const reducedMotion = useRef(false);
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
 
-  useEffect(() => {
-    if (canvasRef.current) {
-      contextRef.current = canvasRef.current.getContext('2d');
-    }
-    initCanvas();
-    animate();
-    window.addEventListener('resize', initCanvas);
-
-    return () => {
-      window.removeEventListener('resize', initCanvas);
-    };
-  }, []);
 
   useEffect(() => {
-    onMouseMove();
+    if (!reducedMotion.current) onMouseMove();
   }, [mousePosition.x, mousePosition.y]);
 
   const initCanvas = () => {
@@ -145,8 +135,35 @@ export default function ShellCodeRain({
         drawParticle(particle);
       });
     }
-    requestAnimationFrame(animate);
+    frame.current = requestAnimationFrame(animate);
   };
+
+  const drawStill = () => {
+    if (!contextRef.current) return;
+    contextRef.current.clearRect(0, 0, canvasSize.current.w, canvasSize.current.h);
+    particles.current.forEach((particle) => drawParticle({ ...particle, alpha: particle.targetAlpha }));
+  };
+
+  useEffect(() => {
+    if (canvasRef.current) {
+      contextRef.current = canvasRef.current.getContext('2d');
+    }
+    // With prefers-reduced-motion the background is drawn once, still (WCAG 2.2.2 / 2.3.3).
+    reducedMotion.current = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const onResize = () => {
+      initCanvas();
+      if (reducedMotion.current) drawStill();
+    };
+    onResize();
+    if (!reducedMotion.current) animate();
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+    };
+  }, []);
 
   return (
     <div className={className} aria-hidden="true">

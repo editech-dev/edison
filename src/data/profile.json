@@ -1,11 +1,11 @@
 {
     "name": "Edison Isaza",
-    "role": "Senior Full Stack Developer & Data Specialist",
-    "bio": "Senior Developer based in Medellin, Colombia with over 17 years of experience. Currently driving development at GRUPO UNIÓN. Expert in System Integrations, Financial Algorithms, and AI Solutions. Passionate about building scalable, secure, and high-performance software architectures.",
+    "role": "Senior Software Engineer · Secure, Data-Driven Systems",
+    "bio": "I'm a software engineer from Medellin, Colombia, with 13 years of experience, currently driving development at GRUPO UNIÓN. I build and run critical systems: I design their architecture, secure them from the first line of code to day-to-day operations, and improve them with data and AI.",
     "location": "Medellin, Colombia",
     "contact": {
         "email": "edisonisaza@gmail.com",
-        "whatsapp": "57 (322) 375-2131",
+        "whatsapp": "@editech",
         "linkedin": "https://www.linkedin.com/in/edison-isaza/"
     },
     "skills": [
@@ -21,7 +21,9 @@
         "Mobile Development (React Native, Android)",
         "DevOps & Containerization (Docker, Kubernetes)",
         "Cloud Computing (AWS/GCP/Azure)",
-        "Cybersecurity Auditing & Pentesting",
+        "Secure Development (AppSec & DevSecOps)",
+        "Preventive Security Testing (OpenVAS, Nmap, Metasploit)",
+        "Electronic Security & Access Control (OT)",
         "Database Management (SQL & NoSQL)",
         "Blockchain & Crypto Technologies"
     ],
@@ -66,7 +68,7 @@
         "Custom Software Development (Web & Mobile)",
         "AI & Chatbot Implementation (LLMs, RAG)",
         "Financial Algorithm Design & Trading Bots",
-        "Cybersecurity Audits & Consulting",
+        "Security Assessments & Secure Development",
         "Cloud Infrastructure & DevOps"
     ]
 }

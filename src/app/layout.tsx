@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import ChatBotComponent from "./components/ChatBot/ChatBootComponent";
+import { MotionProvider } from "./components/MotionProvider/MotionProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,19 +18,19 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://editech.dev"),
   title: {
-    default: "Edison Dev | Full Stack Developer & Ethical Hacker",
+    default: "Edison Dev | Full-Stack Software Engineer",
     template: "%s | Edison Dev",
   },
-  description: "Portfolio of Edison, a Full Stack Developer specializing in modern web technologies and Ethical Hacking.",
-  keywords: ["Full Stack Developer", "Ethical Hacker", "React", "Next.js", "Cybersecurity", "Web Development", "Edison Dev"],
+  description: "Portfolio of Edison Isaza, full-stack software engineer: secure, data-driven web and mobile platforms, with AI, cloud and cybersecurity.",
+  keywords: ["Full Stack Developer", "Software Engineer", "Secure by Design", "DevSecOps", "Cybersecurity", "Data & AI", "React", "Next.js", "Edison Dev"],
   authors: [{ name: "Edison Dev" }],
   creator: "Edison Dev",
   openGraph: {
     type: "website",
     locale: "en_US",
     url: "/",
-    title: "Edison Dev | Full Stack Developer",
-    description: "Portfolio of Edison, a Full Stack Developer and Ethical Hacker.",
+    title: "Edison Dev | Full-Stack Software Engineer",
+    description: "Full-stack software engineer: secure, data-driven systems with AI, cloud and cybersecurity.",
     siteName: "Edison Dev",
     images: [
       {
@@ -42,8 +43,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Edison Dev | Full Stack Developer",
-    description: "Portfolio of Edison, a Full Stack Developer and Ethical Hacker.",
+    title: "Edison Dev | Full-Stack Software Engineer",
+    description: "Full-stack software engineer: secure, data-driven systems with AI, cloud and cybersecurity.",
     images: ["/og-image.png"],
   },
   robots: {
@@ -64,7 +65,7 @@ const jsonLd = {
   "@type": "Person",
   "name": "Edison Dev",
   "url": "https://editech.dev",
-  "jobTitle": "Full Stack Developer & Ethical Hacker",
+  "jobTitle": "Full-Stack Software Engineer",
   "sameAs": [
     "https://github.com/editech-dev",
     // Add other social links if available
@@ -87,10 +88,10 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <main id="main-content">
+        <MotionProvider>
           {children}
-        </main>
-        <ChatBotComponent />
+          <ChatBotComponent />
+        </MotionProvider>
         <SpeedInsights />
         <script
           type="application/ld+json"

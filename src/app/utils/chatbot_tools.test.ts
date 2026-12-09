@@ -14,7 +14,8 @@ vi.mock('@/app/utils/github', () => ({
   getRepositoryByName: vi.fn(async (name: string) => (name === 'alpha' ? alpha : null)),
   getPublicRepositories: vi.fn(async () => [alpha]),
 }));
-vi.mock('@/app/utils/redis', () => ({ getViews: vi.fn(async () => 3), getCvProfile: vi.fn(async () => ({})) }));
+vi.mock('@/app/utils/redis', () => ({ getCvProfile: vi.fn(async () => ({})) }));
+vi.mock('@/app/utils/repo-views', () => ({ getRepoViews: vi.fn(async () => 3) }));
 
 describe('chatbot tools', () => {
   it('reads the README of a published repository only (no private or unknown ones)', async () => {
@@ -27,7 +28,7 @@ describe('chatbot tools', () => {
   });
 
   it('returns a compact repository list instead of full bilingual READMEs', async () => {
-    const result = (await executeChatbotTool('getGithubRepos', {})) as { repositories: Array<Record<string, unknown>> };
+    const result = (await executeChatbotTool('getGithubRepos', {})) as unknown as { repositories: Array<Record<string, unknown>> };
     expect(getPublicRepositories).toHaveBeenCalled();
     expect(JSON.stringify(result).length).toBeLessThan(1000);
     expect(result.repositories[0]).not.toHaveProperty('es');

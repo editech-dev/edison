@@ -32,7 +32,7 @@ const mockProfile = {
     title_en: 'AI Prompt Engineering | Full-Stack',
     contact: {
       email: 'edisonisaza@gmail.com',
-      phone: '+57 322 375 2131',
+      whatsapp: '@editech',
       linkedin: 'https://www.linkedin.com/in/edison-isaza',
       github: 'https://github.com/editech-dev',
       website: 'https://editech.dev',
@@ -204,7 +204,7 @@ describe('CvClientPage', () => {
   it('renders both "Exportar PDF" and "Descargar CV Profesional" buttons', () => {
     render(<CvClientPage profile={mockProfile} />);
 
-    const exportBtn = screen.getByRole('button', { name: /exportar a pdf/i });
+    const exportBtn = screen.getByRole('button', { name: /^exportar pdf$/i });
     const downloadBtn = screen.getByRole('button', {
       name: /descargar cv profesional/i,
     });
@@ -295,7 +295,8 @@ describe('CvClientPage', () => {
     render(<CvClientPage profile={mockProfile} />);
 
     expect(screen.getByText('edisonisaza@gmail.com')).toBeInTheDocument();
-    expect(screen.getByText('+57 322 375 2131')).toBeInTheDocument();
+    expect(screen.getByText('WhatsApp: @editech')).toBeInTheDocument();
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
     // "Medellín, Colombia" appears in both contact header and experience items
     const locationMatches = screen.getAllByText('Medellín, Colombia');
     expect(locationMatches.length).toBeGreaterThanOrEqual(1);
@@ -387,7 +388,7 @@ describe('CvClientPage', () => {
     render(<CvClientPage profile={mockProfile} />);
 
     const exportBtn = screen.getByRole('button', {
-      name: /exportar a pdf/i,
+      name: /^exportar pdf$/i,
     });
     await userEvent.click(exportBtn);
 

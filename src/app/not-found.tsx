@@ -12,7 +12,7 @@ const linkStyle =
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-tl from-black via-zinc-600/20 to-black px-6 text-center text-white">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-tl from-black via-zinc-600/20 to-black px-6 text-center text-white outline-none">
       <p className="font-mono text-sm text-green-400">404</p>
       <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Page not found</h1>
       <p className="mt-4 max-w-md text-zinc-400">
@@ -28,6 +28,6 @@ export default function NotFound() {
           Home
         </Link>
       </nav>
-    </div>
+    </main>
   );
 }

@@ -63,9 +63,9 @@ export const Navigation: React.FC = () => {
                         : "bg-zinc-900/80 border-zinc-800/60 backdrop-blur-md"
                 }`}
             >
-                <div className="container flex flex-row-reverse items-center justify-between p-6 mx-auto">
+                <div className="container flex flex-row-reverse items-center justify-between px-4 py-6 sm:p-6 mx-auto">
                     {/* Links de Navegación */}
-                    <nav className="flex justify-between gap-8" aria-label="Main Navigation">
+                    <nav className="flex justify-between gap-5 sm:gap-8" aria-label="Main Navigation">
                         {/* Enlace Projects / Home */}
                         <Link
                             href={isProjectsActive ? '/' : '/repositories'}

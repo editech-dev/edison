@@ -22,6 +22,7 @@ vi.mock('@/app/utils/redis', () => ({
   releaseLock: vi.fn(async (key: string) => {
     locks.delete(key);
   }),
+  isLockHeld: vi.fn(async (key: string) => locks.has(key)),
 }));
 
 // --- Gemini stand-in ---
@@ -43,6 +44,14 @@ const scheduled: Array<() => unknown> = [];
 vi.mock('next/server', () => ({
   after: vi.fn((callback: () => unknown) => {
     scheduled.push(callback);
+  }),
+}));
+
+// --- revalidatePath(): record calls (the refresh must invalidate the cached pages) ---
+const revalidated: Array<[string, string | undefined]> = [];
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn((path: string, type?: string) => {
+    revalidated.push([path, type]);
   }),
 }));
 
@@ -216,6 +225,18 @@ describe('github repositories: read path never waits on GitHub or Gemini', () =>
     expect((await getRepositoryByName('alpha'))?.name).toBe('alpha');
     expect(fakeFetch).not.toHaveBeenCalled();
   });
+  it('getKnownRepository (public write routes) never calls GitHub, even without a snapshot', async () => {
+    const { getKnownRepository } = await load();
+
+    // No snapshot, no cache and not in the fallback: unknown, and GitHub is not asked.
+    expect(await getKnownRepository('random-name-123')).toBeNull();
+    expect(fakeFetch).not.toHaveBeenCalled();
+
+    store.set(SNAPSHOT_KEY, { generatedAt: Date.now(), complete: true, repos: [bilingual('Edison-Dev')] });
+    const fresh = await load();
+    expect((await fresh.getKnownRepository('edison-dev'))?.name).toBe('Edison-Dev');
+    expect(fakeFetch).not.toHaveBeenCalled();
+  });
 });
 
 describe('github repositories: background refresh', () => {
@@ -225,6 +246,7 @@ describe('github repositories: background refresh', () => {
     store.clear();
     locks.clear();
     scheduled.length = 0;
+    revalidated.length = 0;
     translation.failing = false;
     translation.quota = false;
     process.env.GITHUB_REPO_OWNER = 'owner';
@@ -254,8 +276,8 @@ describe('github repositories: background refresh', () => {
     expect(store.get(SNAPSHOT_KEY)).toEqual(snapshot);
   });
 
-  it('keeps the previous translation when Gemini returns 503, and marks the snapshot incomplete', async () => {
-    const previous = { ...bilingual('alpha', 'old readme '.repeat(20)), stargazers_count: 1 };
+  it('keeps the previous translation when Gemini returns 503 and the text did not change', async () => {
+    const previous = { ...bilingual('alpha'), stargazers_count: 1 };
     store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [previous] });
     translation.failing = true;
     const { refreshPublicRepositories } = await load();
@@ -270,6 +292,78 @@ describe('github repositories: background refresh', () => {
     expect(store.has('github:repo:bilingual:alpha')).toBe(false);
   });
 
+  // --- An updated README never stays old ---
+  it('publishes the new README when it changed and Gemini fails, never the old one', async () => {
+    const previous = bilingual('alpha', 'old readme '.repeat(20));
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [previous] });
+    translation.failing = true;
+    const { refreshPublicRepositories } = await load();
+
+    const snapshot = await refreshPublicRepositories();
+
+    const alpha = snapshot!.repos.find((r) => r.name === 'alpha')!;
+    expect(alpha.en.readme).toBe(README);
+    expect(alpha.es.readme).toBe(README); // original text until the translation exists
+    expect(alpha.translated).toBe(false);
+    expect(alpha.originalLanguage).toBe('en'); // kept from the previous version
+    expect(snapshot?.complete).toBe(false); // translation retried later
+    expect(store.has('github:repo:bilingual:alpha')).toBe(false); // the placeholder is not a translation
+  });
+
+  it('publishes the new README when it changed but the translation budget is spent', async () => {
+    const names = Array.from({ length: 7 }, (_, i) => `repo${i}`);
+    fetchMode = { list: names.map((n) => repo(n)), readmes: Object.fromEntries(names.map((n) => [n, `${n} new `.repeat(30)])) };
+    const old = names.map((n) => bilingual(n, `${n} old `.repeat(30)));
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: old });
+    const { refreshPublicRepositories } = await load();
+
+    const snapshot = await refreshPublicRepositories();
+
+    for (const name of names) {
+      const current = snapshot!.repos.find((r) => r.name === name)!;
+      expect(current.en.readme).toBe(`${name} new `.repeat(30));
+    }
+    expect(snapshot!.repos.filter((r) => r.translated === false)).toHaveLength(2); // 5 translated, 2 pending
+  });
+
+  it('translates changed published READMEs before new repositories, keeping GitHub order', async () => {
+    const newcomers = Array.from({ length: 5 }, (_, i) => `new${i}`);
+    const list = [...newcomers.map((n) => repo(n)), repo('alpha')];
+    fetchMode = { list, readmes: { ...Object.fromEntries(newcomers.map((n) => [n, README])), alpha: 'changed '.repeat(30) } };
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [bilingual('alpha')] });
+    const { refreshPublicRepositories } = await load();
+
+    const snapshot = await refreshPublicRepositories();
+
+    expect(snapshot!.repos.map((r) => r.name)).toEqual([...newcomers, 'alpha']);
+    expect(snapshot!.repos.find((r) => r.name === 'alpha')!.es.readme).toBe(`[es] ${'changed '.repeat(30)}`);
+    expect(snapshot!.repos.filter((r) => r.translated === false)).toHaveLength(1);
+  });
+
+  it('replaces the untranslated README once the translation succeeds', async () => {
+    store.set(SNAPSHOT_KEY, { generatedAt: 0, complete: true, repos: [bilingual('alpha', 'old readme '.repeat(20))] });
+    translation.failing = true;
+    const { refreshPublicRepositories } = await load();
+    await refreshPublicRepositories();
+
+    translation.failing = false;
+    store.delete('github:translation-failure:alpha');
+    const snapshot = await refreshPublicRepositories();
+
+    const alpha = snapshot!.repos.find((r) => r.name === 'alpha')!;
+    expect(alpha.translated).not.toBe(false);
+    expect(alpha.es.readme).toBe(`[es] ${README}`);
+  });
+
+  it('invalidates the cached repository pages once the new snapshot is saved', async () => {
+    const { refreshPublicRepositories } = await load();
+
+    await refreshPublicRepositories();
+
+    // Without this, the first visit after a refresh is served the old cached page (ISR, 1 h).
+    expect(revalidated).toEqual([['/repositories', 'layout']]);
+  });
+
   it('keeps the previous snapshot untouched when GitHub fails', async () => {
     const previous = { generatedAt: 0, complete: true, repos: [bilingual('alpha')] };
     store.set(SNAPSHOT_KEY, previous);
@@ -278,6 +372,7 @@ describe('github repositories: background refresh', () => {
 
     expect(await refreshPublicRepositories()).toBeNull();
     expect(store.get(SNAPSHOT_KEY)).toEqual(previous);
+    expect(revalidated).toEqual([]); // nothing new to show
   });
 
   it('does not retry GitHub on every request during an outage (lock acts as cooldown)', async () => {
@@ -398,4 +493,38 @@ describe('github repositories: background refresh', () => {
     expect(store.has('github:translation-failure:alpha')).toBe(false);
     expect(snapshot?.retryAt).toBe(new Date('2026-11-16T11:00:00Z').getTime());
   });
+
+  it('triggerRefresh schedules a refresh even when the snapshot is fresh; the lock keeps runs single', async () => {
+    store.set(SNAPSHOT_KEY, { generatedAt: Date.now(), complete: true, repos: [bilingual('alpha')] });
+    const { triggerRefresh } = await load();
+
+    expect(await triggerRefresh()).toBe('scheduled');
+    expect(await triggerRefresh()).toBe('scheduled');
+    expect(scheduled).toHaveLength(2);
+    const results = await Promise.all(scheduled.map((run) => run()));
+    expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('triggerRefresh reports "busy" instead of scheduling a run the lock would skip', async () => {
+    // A refresh is running, or a failed one left the lock as a cooldown.
+    locks.add('github:repos:refresh-lock');
+    const { triggerRefresh } = await load();
+
+    expect(await triggerRefresh()).toBe('busy');
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('stores each repository default branch so relative README paths use it', async () => {
+    fetchMode.list = [repo('alpha', { default_branch: 'master' }), repo('beta', { default_branch: 'main' })];
+    const { refreshPublicRepositories } = await load();
+
+    const first = await refreshPublicRepositories();
+    expect(first!.repos.find((r) => r.name === 'alpha')!.default_branch).toBe('master');
+
+    // Unchanged text (no tokens) still refreshes the branch.
+    fetchMode.list = [repo('alpha', { default_branch: 'trunk' }), repo('beta', { default_branch: 'main' })];
+    const second = await refreshPublicRepositories();
+    expect(second!.repos.find((r) => r.name === 'alpha')!.default_branch).toBe('trunk');
+  });
 });
+

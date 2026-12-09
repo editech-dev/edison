@@ -1,7 +1,6 @@
 import { createClient } from 'redis';
-import fs from 'fs';
-import path from 'path';
 import { isProduction, resolveRedisUrl } from './runtime-env';
+import cvProfile from '@/data/cv-profile.json';
 
 // Production reads REDIS_URL; development always uses the local Docker Redis (never production), see
 // runtime-env.ts. Without a URL (REDIS_DEV_URL=memory) the in-memory store is used.
@@ -200,40 +199,11 @@ export const listChats = async () => {
     });
 };
 
-// --- CV Profile Loader with Redis and Local Fallback ---
-export const getCvProfile = async (): Promise<any> => {
-    // 1. Try to get cached data from Redis
-    const cached = await getCachedData('cv:profile');
-    if (cached) {
-        return cached;
-    }
-    
-    // 2. Local fallback if Redis is empty or offline
-    try {
-        const filePath = path.join(process.cwd(), 'src/data/cv-profile.json');
-        if (!fs.existsSync(filePath)) {
-            throw new Error(`cv-profile.json does not exist at ${filePath}`);
-        }
-        const fileContent = fs.readFileSync(filePath, 'utf8');
-        const data = JSON.parse(fileContent);
-        
-        // 3. Populate Redis cache if online (30 days TTL)
-        await cacheData('cv:profile', data, 2592000);
-        return data;
-    } catch (err: any) {
-        console.error("[Redis/FS] Error retrieving CV profile:", err.message || err);
-        // Absolute fallback to the basic profile if the detailed one fails
-        try {
-            const oldPath = path.join(process.cwd(), 'src/data/profile.json');
-            if (fs.existsSync(oldPath)) {
-                return JSON.parse(fs.readFileSync(oldPath, 'utf8'));
-            }
-            return null;
-        } catch {
-            return null;
-        }
-    }
-};
+// --- CV profile ---
+// The profile ships with the deployment (src/data/cv-profile.json), so it is read from the bundle and never
+// cached in Redis: a cached copy would keep serving the previous deployment's profile until it expired.
+// (Older deployments stored it under `cv:profile` with a 30-day TTL; that key is no longer read.)
+export const getCvProfile = async (): Promise<typeof cvProfile | null> => cvProfile;
 
 // --- Generic Caching Utils ---
 // Without ttlSeconds the value never expires (it is replaced when its content changes).
@@ -309,6 +279,23 @@ export const acquireLock = async (key: string, ttlSeconds: number): Promise<bool
     if (lockedUntil && lockedUntil > now) return false;
     memoryLocks.set(key, now + ttlSeconds * 1000);
     return true;
+};
+
+// Whether acquireLock(key) would currently be refused. Fails towards "held" when it cannot tell (Redis error,
+// or no Redis in production, where acquireLock refuses every lock).
+export const isLockHeld = async (key: string): Promise<boolean> => {
+    const redis = await getClient();
+    if (redis) {
+        try {
+            return (await redis.exists(key)) === 1;
+        } catch (error) {
+            console.error(`[Redis] Error checking lock ${key}:`, error);
+            return true;
+        }
+    }
+    if (IS_PRODUCTION) return true;
+    const lockedUntil = memoryLocks.get(key);
+    return Boolean(lockedUntil && lockedUntil > Date.now());
 };
 
 export const releaseLock = async (key: string): Promise<void> => {
@@ -412,4 +399,17 @@ export const incrementView = async (slug: string, userId?: string): Promise<numb
         memoryStore.set(key, currentCount.toString());
     }
     return currentCount;
+};
+
+/** True when this visitor was already counted for `slug` (used to keep unique visitors across a rename). */
+export const hasViewed = async (slug: string, userId: string): Promise<boolean> => {
+    const redis = await getClient();
+    if (redis) {
+        try {
+            return Boolean(await redis.sIsMember(`viewed:${slug}`, userId));
+        } catch (error) {
+            console.error(`[Redis] Error checking viewer for ${slug}:`, error);
+        }
+    }
+    return memorySets.get(`viewed:${slug}`)?.has(userId) ?? false;
 };

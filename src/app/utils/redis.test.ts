@@ -178,3 +178,21 @@ describe('redis client resilience', () => {
     expect(createdClients[1].store.get('k')).toBe(JSON.stringify('after'));
   });
 });
+
+describe('getCvProfile', () => {
+  afterEach(() => {
+    process.env.REDIS_DEV_URL = 'memory';
+  });
+
+  it('serves the deployed cv-profile.json, never an older copy cached in Redis', async () => {
+    process.env.REDIS_DEV_URL = 'memory';
+    const { mod } = await loadModule();
+    const deployed = (await import('@/data/cv-profile.json')).default;
+
+    // A previous deployment cached its own profile under the old key (30-day TTL).
+    await mod.cacheData('cv:profile', { personal: { name: 'old profile' } }, 2592000);
+
+    expect(await mod.getCvProfile()).toEqual(deployed);
+  });
+});
+

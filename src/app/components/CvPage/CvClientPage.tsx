@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FaEnvelope, 
-  FaPhone, 
+  FaWhatsapp, 
   FaMapMarkerAlt, 
   FaLinkedin, 
   FaGithub, 
@@ -70,7 +70,7 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
   };
 
   return (
-    <div className={`relative pb-24 bg-gradient-to-tl from-black via-zinc-600/20 to-black min-h-screen text-zinc-200 font-sans ${styles.cvPageContainer}`}>
+    <div lang={lang} className={`relative pb-24 bg-gradient-to-tl from-black via-zinc-600/20 to-black min-h-screen text-zinc-200 font-sans ${styles.cvPageContainer}`}>
       
       {/* Dynamic Controls Bar */}
       <div className="no-print pt-24 pb-6 px-6 max-w-4xl mx-auto flex flex-wrap justify-between items-center gap-4">
@@ -90,17 +90,16 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
             className="bg-zinc-900 border border-green-500/30 hover:border-green-400 hover:text-green-300 text-green-400 rounded-full px-4 py-2 flex items-center gap-2 cursor-pointer transition-all duration-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-400/80"
             aria-label={isEs ? "Switch to English" : "Cambiar a Español"}
           >
-            <FaLanguage className="w-4 h-4" />
-            <span>{isEs ? "English" : "Español"}</span>
+            <FaLanguage className="w-4 h-4" aria-hidden="true" />
+            <span lang={isEs ? "en" : "es"}>{isEs ? "English" : "Español"}</span>
           </button>
           
           {/* Export PDF Button */}
           <button
             onClick={handlePrint}
             className="bg-green-500/10 border border-green-500/40 hover:bg-green-500 hover:text-black text-green-400 rounded-full px-4 py-2 flex items-center gap-2 cursor-pointer transition-all duration-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-400"
-            aria-label={isEs ? "Exportar a PDF" : "Export to PDF"}
           >
-            <FaFilePdf className="w-4 h-4" />
+            <FaFilePdf className="w-4 h-4" aria-hidden="true" />
             <span>{isEs ? "Exportar PDF" : "Export PDF"}</span>
           </button>
 
@@ -108,10 +107,9 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
           <button
             onClick={handleDownloadProfessional}
             className="bg-green-500/10 border border-green-500/40 hover:bg-green-500 hover:text-black text-green-400 rounded-full px-4 py-2 flex items-center gap-2 cursor-pointer transition-all duration-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-400"
-            aria-label={isEs ? "Descargar CV Profesional" : "Download Professional CV"}
             title={isEs ? "Descarga un PDF con diseño profesional de dos columnas" : "Download a professionally designed two-column PDF"}
           >
-            <FaFileDownload className="w-4 h-4" />
+            <FaFileDownload className="w-4 h-4" aria-hidden="true" />
             <span>{isEs ? "Descargar CV Profesional" : "Download Professional CV"}</span>
           </button>
         </div>
@@ -122,15 +120,15 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
       </div>
 
       {/* Main CV Content Wrapper */}
-      <main className="cv-wrapper max-w-4xl mx-auto px-6" id="cv-content">
+      <div className="cv-wrapper max-w-4xl mx-auto px-6" id="cv-content">
         <div className="bg-zinc-950/60 border border-zinc-900 md:border-zinc-800/80 rounded-2xl p-6 md:p-12 shadow-2xl backdrop-blur-md space-y-12">
           
           {/* HEADER SECTION */}
           <header className="cv-header border-b border-zinc-800 pb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="header-main space-y-2 max-w-2xl">
-              <h1 className="name-title text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+              <h2 className="name-title text-3xl md:text-4xl font-extrabold text-white tracking-tight">
                 {personal.name}
-              </h1>
+              </h2>
               <p className="professional-title text-base md:text-lg font-medium text-green-400">
                 {currentTitle}
               </p>
@@ -138,35 +136,33 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
             
             <div className="header-contact flex flex-wrap md:flex-col gap-x-4 gap-y-2 text-sm text-zinc-400">
               <div className="contact-item flex items-center gap-2">
-                <FaEnvelope className="w-3.5 h-3.5 text-green-500/70 no-print" />
+                <FaEnvelope className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
                 <a href={`mailto:${personal.contact.email}`} className="hover:text-green-300 transition-colors">
                   {personal.contact.email}
                 </a>
               </div>
               <div className="contact-item flex items-center gap-2">
-                <FaPhone className="w-3.5 h-3.5 text-green-500/70 no-print" />
-                <a href={`tel:${personal.contact.phone}`} className="hover:text-green-300 transition-colors">
-                  {personal.contact.phone}
-                </a>
+                <FaWhatsapp className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
+                <span>WhatsApp: {personal.contact.whatsapp}</span>
               </div>
               <div className="contact-item flex items-center gap-2">
-                <FaMapMarkerAlt className="w-3.5 h-3.5 text-green-500/70 no-print" />
+                <FaMapMarkerAlt className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
                 <span>{isEs ? personal.contact.location_es : personal.contact.location_en}</span>
               </div>
               <div className="contact-item flex items-center gap-2">
-                <FaLinkedin className="w-3.5 h-3.5 text-green-500/70 no-print" />
+                <FaLinkedin className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
                 <a href={personal.contact.linkedin} target="_blank" rel="noopener noreferrer" className="hover:text-green-300 transition-colors">
                   linkedin.com/in/edison-isaza
                 </a>
               </div>
               <div className="contact-item flex items-center gap-2">
-                <FaGithub className="w-3.5 h-3.5 text-green-500/70 no-print" />
+                <FaGithub className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
                 <a href={personal.contact.github} target="_blank" rel="noopener noreferrer" className="hover:text-green-300 transition-colors">
                   github.com/editech-dev
                 </a>
               </div>
               <div className="contact-item flex items-center gap-2">
-                <FaGlobe className="w-3.5 h-3.5 text-green-500/70 no-print" />
+                <FaGlobe className="w-3.5 h-3.5 text-green-500/70 no-print" aria-hidden="true" />
                 <a href={personal.contact.website} target="_blank" rel="noopener noreferrer" className="hover:text-green-300 transition-colors">
                   editech.dev
                 </a>
@@ -317,7 +313,7 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
                 <ul className="certifications-grid grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   {currentCertifications.map((cert: string, index: number) => (
                     <li key={index} className="flex items-start gap-2 bg-zinc-900/30 border border-zinc-850 p-3 rounded-lg hover:border-green-500/10 text-zinc-300">
-                      <span className="text-green-500 font-bold no-print select-none">✓</span>
+                      <span className="text-green-500 font-bold no-print select-none" aria-hidden="true">✓</span>
                       <span>{cert}</span>
                     </li>
                   ))}
@@ -376,10 +372,10 @@ export default function CvClientPage({ profile }: CvClientPageProps) {
           </AnimatePresence>
 
         </div>
-      </main>
+      </div>
 
       {/* Footer (Interactive only) */}
-      <footer className="no-print w-full max-w-4xl mx-auto px-6 mt-16 text-center text-xs text-zinc-500">
+      <footer className="no-print w-full max-w-4xl mx-auto px-6 mt-16 text-center text-xs text-zinc-400">
         <p>© 2026 {personal.name}. {isEs ? "Optimizado para lectura digital y análisis ATS." : "Optimized for digital reading and ATS analysis."}</p>
       </footer>
     </div>

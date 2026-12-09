@@ -1,10 +1,15 @@
 "use client";
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { FaComment, FaMinus, FaCloud } from 'react-icons/fa';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CHAT_UNAVAILABLE_MESSAGE, STREAM_ERROR_NOTICE } from '@/app/utils/chat-messages';
+import { generateVisitorId } from '@/app/utils/visitor-id';
+import { CHAT_LIMITS, LOG_CHAT_LIMITS, fitMessagesToLimits } from '@/app/utils/request-limits';
+
+// The server composes CyberStack's prompt; the browser only sends the latest turns that fit the API limits.
+const MAX_INPUT_CHARS = 2000;
 
 // --- Interfaces ---
 interface Message {
@@ -12,43 +17,20 @@ interface Message {
   content: string;
 }
 
-interface InitialPromptMessage {
-  text: string;
-}
-
 export default function ChatBotComponent() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [userInput, setUserInput] = useState('');
   const chatContainerRef = useRef<HTMLDivElement>(null);
-  const [initialPrompt, setInitialPrompt] = useState<InitialPromptMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // After closing, the focus goes back to the open button (it mounts once the exit animation ends).
+  const restoreFocusRef = useRef(false);
 
 
-  // --- Load agent context on mount ---
-  useEffect(() => {
-    const loadContext = async () => {
-      try {
-        const response = await fetch('/api/agent-context');
-        const data = await response.json();
-        if (data.systemInstruction) {
-          setInitialPrompt([{ text: data.systemInstruction }]);
-          console.log("Agent context loaded successfully.");
-        }
-      } catch (error) {
-        console.error('Error loading context:', error);
-        try {
-          const res = await fetch('/system_prompt.json');
-          const data = await res.json();
-          setInitialPrompt(data);
-        } catch { }
-      }
-    };
-
-    loadContext();
-  }, []);
-
+  // One id per chat session: every turn updates the same stored conversation.
+  const chatIdRef = useRef<string | null>(null);
+  const getChatId = () => (chatIdRef.current ??= generateVisitorId());
 
   // --- Textarea auto-resize ---
   useEffect(() => {
@@ -67,21 +49,28 @@ export default function ChatBotComponent() {
   }, [messages]);
 
   // --- Auto focus textarea on open ---
-  useEffect(() => {
-    if (isOpen && textareaRef.current) {
-      textareaRef.current.focus();
-    }
-  }, [isOpen]);
+  // The panel mounts after the button's exit animation, so the input is focused when it appears.
+  // Stable callback: React calls it only when the textarea mounts or unmounts, never on every render.
+  const attachTextarea = useCallback((textarea: HTMLTextAreaElement | null) => {
+    textareaRef.current = textarea;
+    textarea?.focus();
+  }, []);
 
-  const handleOpenChat = () => setIsOpen(!isOpen);
+  const handleOpenChat = () => {
+    if (isOpen) restoreFocusRef.current = true;
+    setIsOpen(!isOpen);
+  };
+
+  // Keep the focus in the input once an answer ends (it is read-only, not disabled, while loading).
+  useEffect(() => {
+    if (!isLoading && isOpen && document.activeElement === document.body) textareaRef.current?.focus();
+  }, [isLoading, isOpen]);
 
   // --- Send Message ---
   const handleSendMessage = async () => {
     if (userInput.trim() === '' || isLoading) return;
-    if (initialPrompt.length === 0) {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Initializing system...' }]);
-      return;
-    }
+    // Sending with the button disables it while it has the focus: keep the focus in the input instead.
+    textareaRef.current?.focus();
 
     const newUserMessage: Message = { role: 'user', content: userInput };
     const currentMessages = [...messages, newUserMessage];
@@ -91,7 +80,6 @@ export default function ChatBotComponent() {
     setMessages(prev => [...prev, { role: 'assistant', content: '...' }]);
 
     try {
-      const systemInstruction = initialPrompt[0].text;
       let assistantResponse = '';
 
       // Cloud model (gemini-flash-lite-latest) through /api/chat.
@@ -99,10 +87,7 @@ export default function ChatBotComponent() {
           const response = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-               messages: currentMessages,
-               systemInstruction: systemInstruction
-            })
+            body: JSON.stringify({ messages: fitMessagesToLimits(currentMessages, CHAT_LIMITS) })
           });
 
           if (!response.ok) {
@@ -161,7 +146,7 @@ export default function ChatBotComponent() {
         fetch('/api/log-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: updatedMessages, timestamp: new Date().toISOString() })
+          body: JSON.stringify({ chatId: getChatId(), messages: fitMessagesToLimits(updatedMessages, LOG_CHAT_LIMITS) })
         }).catch(err => console.error("Error logging chat:", err));
 
         return updatedMessages;
@@ -174,7 +159,7 @@ export default function ChatBotComponent() {
         const last = updated[updated.length - 1];
         if (last?.role === 'assistant') {
           // Never leave an empty bubble: replace the placeholder, or flag a partial answer.
-          const partial = last.content !== '...' && last.content.trim() !== '' && last.content !== 'Initializing system...';
+          const partial = last.content !== '...' && last.content.trim() !== '';
           updated[updated.length - 1] = {
             ...last,
             content: partial ? `${last.content}${STREAM_ERROR_NOTICE}` : `Error: ${error?.message || CHAT_UNAVAILABLE_MESSAGE}`,
@@ -193,6 +178,12 @@ export default function ChatBotComponent() {
         {!isOpen ? (
           <motion.button
             key="chat-button"
+            ref={(button) => {
+              if (button && restoreFocusRef.current) {
+                restoreFocusRef.current = false;
+                button.focus();
+              }
+            }}
             onClick={handleOpenChat}
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -215,7 +206,13 @@ export default function ChatBotComponent() {
             transition={{ duration: 0.25, ease: "easeOut" }}
             role="dialog"
             aria-label="Chat assistant"
-            className="w-[360px] md:w-[400px] h-[500px] rounded-2xl border bg-zinc-950/90 backdrop-blur-md overflow-hidden flex flex-col transition-[border-color,box-shadow] duration-300 border-green-500/30 shadow-[0_0_30px_rgba(34,197,94,0.18)]"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                handleOpenChat();
+              }
+            }}
+            className="w-[calc(100vw-3rem)] max-w-[360px] md:max-w-[400px] h-[min(500px,calc(100dvh-6rem))] rounded-2xl border bg-zinc-950/90 backdrop-blur-md overflow-hidden flex flex-col transition-[border-color,box-shadow] duration-300 border-green-500/30 shadow-[0_0_30px_rgba(34,197,94,0.18)]"
           >
             {/* Header */}
             <div className="flex flex-col border-b border-zinc-800/80 bg-zinc-900/40 p-4 gap-3">
@@ -226,7 +223,7 @@ export default function ChatBotComponent() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-green-400"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
                   </span>
-                  <h5 className="font-semibold text-green-400 text-sm tracking-wide">CyberStack Assistant</h5>
+                  <h2 className="font-semibold text-green-400 text-sm tracking-wide">CyberStack Assistant</h2>
                 </div>
                 
                 <button
@@ -252,10 +249,12 @@ export default function ChatBotComponent() {
               ref={chatContainerRef}
               role="log"
               aria-live="polite"
+              // While streaming, screen readers wait and then read the finished answer once.
+              aria-busy={isLoading}
               className="flex-grow p-4 overflow-y-auto space-y-4 no-scrollbar"
             >
               {messages.length === 0 && (
-                <div className="text-zinc-500 text-xs italic text-center mt-8">
+                <div className="text-zinc-400 text-xs italic text-center mt-8">
                   Ask me anything about Edison&apos;s background, projects, or expertise.
                 </div>
               )}
@@ -279,6 +278,7 @@ export default function ChatBotComponent() {
                     </strong>
                     {msg.content === '...' ? (
                       <span className="animate-pulse flex space-x-1 items-center">
+                        <span className="sr-only">CyberStack is typing</span>
                         <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                         <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
                         <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -295,11 +295,15 @@ export default function ChatBotComponent() {
               ))}
             </div>
 
+            <p className="sr-only" role="status">
+              {isLoading ? 'CyberStack is responding…' : ''}
+            </p>
+
             {/* Input Footer */}
             <div className="p-3 border-t border-zinc-800/80 bg-zinc-900/20">
-              <div className="flex gap-2 items-end bg-zinc-900/40 border border-zinc-800/80 rounded-xl px-3 py-2 focus-within:border-green-500/50 focus-within:ring-1 focus-within:ring-green-500/20 transition-all duration-300">
+              <div className="flex gap-2 items-end bg-zinc-900/40 border border-zinc-800/80 rounded-xl px-3 py-2 focus-within:border-green-400 focus-within:ring-1 focus-within:ring-green-500/20 transition-all duration-300">
                 <textarea
-                  ref={textareaRef}
+                  ref={attachTextarea}
                   value={userInput}
                   onChange={(e) => setUserInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -311,15 +315,18 @@ export default function ChatBotComponent() {
                   placeholder="Type your message..."
                   aria-label="Type your message"
                   rows={1}
-                  disabled={isLoading}
+                  maxLength={MAX_INPUT_CHARS}
+                  readOnly={isLoading}
+                  aria-busy={isLoading}
                   className="flex-grow bg-transparent text-sm text-zinc-100 outline-none resize-none max-h-32 min-h-[20px] placeholder-zinc-650 no-scrollbar py-0.5 focus:outline-none"
                 />
                 <button
                   onClick={handleSendMessage}
+                  aria-busy={isLoading}
                   disabled={isLoading || userInput.trim() === ''}
                   className="px-3.5 py-1.5 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-xs font-semibold hover:bg-green-500/20 hover:text-green-300 disabled:opacity-30 disabled:hover:bg-green-500/10 disabled:hover:text-green-400 disabled:cursor-not-allowed transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-zinc-900"
                 >
-                  {isLoading ? '...' : 'Send'}
+                  Send
                 </button>
               </div>
             </div>

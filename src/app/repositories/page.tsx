@@ -16,8 +16,10 @@ export const metadata: Metadata = {
 export default function RepositoriesPage() {
   return (
     <div>
-      < Navigation />
-      <RepositoriesList />
+      <Navigation />
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <RepositoriesList />
+      </main>
     </div>
   );
 }

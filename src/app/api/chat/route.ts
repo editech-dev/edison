@@ -3,19 +3,18 @@ import { GoogleGenAI, type Content, type FunctionCall, type Part } from '@google
 import { chatbotToolDeclarations, executeChatbotTool } from '@/app/utils/chatbot_tools';
 import { CHAT_UNAVAILABLE_MESSAGE, STREAM_ERROR_NOTICE } from '@/app/utils/chat-messages';
 import { resolveGeminiApiKey } from '@/app/utils/runtime-env';
+import { getAgentSystemInstruction } from '@/app/utils/agent-prompt';
+import { CHAT_LIMITS, readJsonBody, validateChatMessages, type ChatMessage } from '@/app/utils/request-limits';
 
 export const dynamic = 'force-dynamic';
+// The prompt may schedule the repository refresh (`after()`), which needs the 60 s limit.
+export const maxDuration = 60;
 
 // Always the up-to-date Lite alias (same model as the repository translations).
 const GEMINI_MODEL = 'gemini-flash-lite-latest';
 const MAX_TOOL_LOOPS = 5;
 // One retry, after a short pause, for transient errors that happen before the answer starts.
 const RETRY_DELAY_MS = 1500;
-
-interface ChatMessage {
-  role: string;
-  content: string;
-}
 
 const STREAM_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
@@ -118,24 +117,26 @@ const toStream = ({ first, iterator }: { first: string; iterator: AsyncGenerator
 };
 
 export async function POST(req: Request) {
-  let body: { messages?: unknown; systemInstruction?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-  const { messages, systemInstruction } = body;
-  if (!Array.isArray(messages)) {
-    return NextResponse.json({ error: 'Invalid messages format' }, { status: 400 });
-  }
-  const chatMessages = messages as ChatMessage[];
-  const instruction = typeof systemInstruction === 'string' ? systemInstruction : '';
+  const body = await readJsonBody(req, CHAT_LIMITS.maxBodyBytes);
+  if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
+  // Only the conversation is taken from the browser: any `systemInstruction` it sends is ignored.
+  const parsed = validateChatMessages((body.value as { messages?: unknown } | null)?.messages);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+  const chatMessages: ChatMessage[] = parsed.value;
 
   const geminiApiKey = resolveGeminiApiKey();
   if (!geminiApiKey) {
     console.error('GEMINI_API_KEY is not defined');
     return NextResponse.json({ error: CHAT_UNAVAILABLE_MESSAGE }, { status: 503 });
   }
+  let instruction: string;
+  try {
+    instruction = (await getAgentSystemInstruction()).systemInstruction;
+  } catch (error) {
+    console.error('Could not compose the chat system prompt:', errorMessage(error));
+    return NextResponse.json({ error: CHAT_UNAVAILABLE_MESSAGE }, { status: 503 });
+  }
+
   // The `-latest` model aliases are served by v1beta; SDK 3 defaults to v1.
   const ai = new GoogleGenAI({ apiKey: geminiApiKey, httpOptions: { apiVersion: 'v1beta' } });
 

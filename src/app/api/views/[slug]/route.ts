@@ -1,71 +1,73 @@
 import { NextResponse } from 'next/server';
-import { incrementView, getViews } from '@/app/utils/redis';
+import { countRepoView, getRepoViews } from '@/app/utils/repo-views';
+import { getKnownRepository } from '@/app/utils/github';
+import { isRepoSlug, isUuid, readJsonBody } from '@/app/utils/request-limits';
 
-// Handler for POST requests (Increment view count)
-export async function POST(request: Request) {
-  let slug: string | undefined;
+type Context = { params: Promise<{ slug: string }> };
+
+const MAX_BODY_BYTES = 1024;
+
+/**
+ * The slug must look like a repository name and be a published repository: no arbitrary Redis keys, and the
+ * lookup never calls GitHub. Returns the repository's canonical name (one counter whatever the URL's casing).
+ */
+async function checkSlug(slug: string | undefined): Promise<{ name: string } | { error: NextResponse }> {
+  if (!isRepoSlug(slug)) {
+    return { error: NextResponse.json({ message: 'Invalid repository name' }, { status: 400 }) };
+  }
+  try {
+    const repo = await getKnownRepository(slug);
+    if (!repo) return { error: NextResponse.json({ message: 'Repository not found' }, { status: 404 }) };
+    return { name: repo.name };
+  } catch (error) {
+    console.error(`API Error checking repository ${slug}:`, error instanceof Error ? error.message : error);
+    return { error: NextResponse.json({ message: 'Repository lookup failed' }, { status: 503 }) };
+  }
+}
+
+// POST: counts one view per visitor (uniqueId, a UUID kept in a cookie).
+export async function POST(request: Request, context: Context) {
+  const checked = await checkSlug((await context.params).slug);
+  if ('error' in checked) return checked.error;
+  const slug = checked.name;
+
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) return NextResponse.json({ message: body.error }, { status: body.status });
+  const uniqueId = (body.value as { uniqueId?: unknown } | null)?.uniqueId;
+  if (!isUuid(uniqueId)) {
+    return NextResponse.json({ message: 'A valid uniqueId is required in body' }, { status: 400 });
+  }
 
   try {
-    // 1. Extraer el slug manualmente de la URL
-    const url = new URL(request.url);
-    const pathnameParts = url.pathname.split('/'); // Ej: ['', 'api', 'views', 'el-slug']
-    slug = pathnameParts.pop(); // Obtiene el último segmento ('el-slug')
+    const newViews = await countRepoView(slug, uniqueId);
 
-    // 2. Validar el slug extraído
-    if (!slug || slug === '[slug]') { // Verifica que no sea vacío o el nombre literal
-      console.error('API Error: Could not extract valid slug from URL', url.pathname);
-      return NextResponse.json({ message: 'Invalid or missing slug in URL path' }, { status: 400 });
-    }
-
-    // 3. Procesa el cuerpo de la solicitud
-    const body = await request.json();
-    const uniqueId = body.uniqueId;
-
-    // 4. Valida uniqueId
-    if (!uniqueId) {
-      return NextResponse.json({ message: 'Unique ID is required in body' }, { status: 400 });
-    }
-
-    // 5. Llama a la función de Redis
-    const newViews = await incrementView(slug, uniqueId);
-
-    // 6. Invalida la cache de Next.js para que la lista y el detalle se actualicen
+    // Refresh the list and the detail page so they show the new count.
     try {
-        const { revalidatePath } = await import('next/cache');
-        revalidatePath('/repositories'); // Actualiza la lista principal
-        revalidatePath(`/repositories/${slug}`); // Actualiza la página de detalle actual
+      const { revalidatePath } = await import('next/cache');
+      revalidatePath('/repositories');
+      revalidatePath(`/repositories/${slug}`);
     } catch (err) {
-        console.error('Error revalidating path:', err);
+      console.error('Error revalidating path:', err);
     }
 
-    // 7. Devuelve la respuesta
     return NextResponse.json({ views: newViews });
-
-  } catch (error: any) {
-    const errorSlug = slug || 'unknown';
-    if (error instanceof SyntaxError) {
-        console.error(`API Error parsing JSON body for slug ${errorSlug}:`, error);
-        return NextResponse.json({ message: 'Invalid JSON body' }, { status: 400 });
-    }
-    console.error(`API Error incrementing view for slug ${errorSlug}:`, error);
+  } catch (error) {
+    console.error(`API Error incrementing view for slug ${slug}:`, error);
     return NextResponse.json({ message: 'Error incrementing view count' }, { status: 500 });
   }
 }
 
-// Handler for GET requests (Fetch view count)
-export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
-    const resolvedParams = await context.params;
-    const slug = resolvedParams.slug;
+// GET: current view count.
+export async function GET(_request: Request, context: Context) {
+  const checked = await checkSlug((await context.params).slug);
+  if ('error' in checked) return checked.error;
+  const slug = checked.name;
 
-    if (!slug) {
-        return NextResponse.json({ message: 'Slug is required' }, { status: 400 });
-    }
-
-    try {
-        const views = await getViews(slug);
-        return NextResponse.json({ views });
-    } catch (error) {
-        console.error(`API Error getting views for slug ${slug}:`, error);
-        return NextResponse.json({ message: 'Error fetching view count' }, { status: 500 });
-    }
+  try {
+    const views = await getRepoViews(slug);
+    return NextResponse.json({ views });
+  } catch (error) {
+    console.error(`API Error getting views for slug ${slug}:`, error);
+    return NextResponse.json({ message: 'Error fetching view count' }, { status: 500 });
+  }
 }

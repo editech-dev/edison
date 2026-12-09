@@ -51,7 +51,9 @@ export default async function RepositoryPage({ params }: RepositoryPageProps) {
   return (
     <div className="relative pb-16 bg-gradient-to-tl from-black via-zinc-600/20 to-black min-h-screen text-white">
       <Navigation />
-      <RepositoryDetails repoName={repoName} />
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <RepositoryDetails repoName={repoName} />
+      </main>
     </div>
   );
 }

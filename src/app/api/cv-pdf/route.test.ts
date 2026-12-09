@@ -33,7 +33,7 @@ const mockProfile = {
     title_en: 'Full-Stack Developer',
     contact: {
       email: 'edisonisaza@gmail.com',
-      phone: '+57 322 375 2131',
+      whatsapp: '@editech',
       linkedin: 'https://www.linkedin.com/in/edison-isaza',
       github: 'https://github.com/editech-dev',
       website: 'https://editech.dev',

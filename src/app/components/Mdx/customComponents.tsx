@@ -1,6 +1,5 @@
 // src/components/Mdx/customComponents.ts
 import Link from 'next/link';
-import Image from "next/image"; // Aunque ReactMarkdown usa <img>, importarlo puede ser útil para referencias futuras o si adaptas 'img'
 import * as React from "react";
 
 // Función auxiliar para combinar clases (puedes instalar y usar `npm install clsx` si prefieres)
@@ -8,10 +7,26 @@ function clsx(...args: (string | undefined | null | false)[]) {
     return args.filter(Boolean).join(" ");
 }
 
+// react-markdown passes its syntax-tree `node` to every component; it must not reach the DOM
+// (it rendered as node="[object Object]").
+const withoutNode = (components: Record<string, React.ElementType>) =>
+    Object.fromEntries(
+        Object.entries(components).map(([tag, Component]) => {
+            const Wrapped = (props: { node?: unknown } & Record<string, unknown>) => {
+                const domProps = { ...props };
+                delete domProps.node;
+                return <Component {...domProps} />;
+            };
+            Wrapped.displayName = `Markdown(${tag})`;
+            return [tag, Wrapped];
+        })
+    ) as Record<string, React.ElementType>;
+
 // Objeto con los componentes personalizados para ReactMarkdown
-export const customMdxComponents: { [key: string]: React.ElementType } = {
+const markdownComponents: { [key: string]: React.ElementType } = {
+    // The page already has its h1 (the repository name): a README h1 is rendered as h2 with the same style.
     h1: ({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-        <h1
+        <h2
             className={clsx(
                 "mt-4 mb-2 scroll-m-20 text-4xl font-bold tracking-tight text-green-400",
                 className
@@ -119,6 +134,7 @@ export const customMdxComponents: { [key: string]: React.ElementType } = {
         <div
             className="my-6 w-full overflow-x-auto rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-green-400 focus-visible:ring-offset-zinc-900"
             tabIndex={0}
+            role="region"
             aria-label="Scrollable table"
         >
             <table className={clsx("w-full border-collapse", className)} {...props} /> {/* Añadido border-collapse */}
@@ -152,9 +168,11 @@ export const customMdxComponents: { [key: string]: React.ElementType } = {
         />
     ),
     pre: ({ className, ...props }: React.HTMLAttributes<HTMLPreElement>) => (
+        // Focusable so a keyboard can scroll long code lines (WCAG 2.1.1).
         <pre
+            tabIndex={0}
             className={clsx(
-                "mt-6 mb-4 overflow-x-auto rounded-lg bg-zinc-900 p-4 text-sm",
+                "mt-6 mb-4 overflow-x-auto rounded-lg bg-zinc-900 p-4 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400",
                 className
             )}
             {...props}
@@ -189,3 +207,5 @@ export const customMdxComponents: { [key: string]: React.ElementType } = {
         <em className={clsx("italic text-green-300", className)} {...props} />
     ),
 };
+
+export const customMdxComponents = withoutNode(markdownComponents);

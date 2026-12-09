@@ -5,15 +5,21 @@
 //   snapshot (even when stale) or from the static bilingual fallback. They never call Gemini, and
 //   only call GitHub (with a short timeout) for a single repository that is not known anywhere.
 // - REFRESH (background, via `after()`): refreshPublicRepositories fetches GitHub, translates what
-//   changed with Gemini and stores a new snapshot. A failed translation is never stored: the
-//   previous version is kept and the snapshot is marked incomplete so it is retried later.
+//   changed with Gemini and stores a new snapshot. A failed translation is never stored. If the text
+//   did not change, the previous version is kept; if it changed, the new original text is published in
+//   both languages until the translation succeeds (an updated README never stays old). Either way the
+//   snapshot is marked incomplete so the translation is retried later. Saving a snapshot invalidates the
+//   cached repository pages, so the next visit renders it.
 import { cache } from 'react';
+import { isRepoSlug } from './request-limits';
 import { after } from 'next/server';
-import { getCachedData, cacheData, deleteCachedData, acquireLock, releaseLock } from '@/app/utils/redis';
+import { revalidatePath } from 'next/cache';
+import { getCachedData, cacheData, deleteCachedData, acquireLock, releaseLock, isLockHeld } from '@/app/utils/redis';
 import fs from 'fs';
 import { createHash } from 'crypto';
 import path from 'path';
 import { detectLanguage, translateText } from './translation';
+import { detectLanguageLocal } from './language';
 
 // --- Variables de Entorno y Constantes ---
 const GITHUB_API_BASE_URL = process.env.GITHUB_API_URL || 'https://api.github.com';
@@ -47,8 +53,6 @@ const REFRESH_BUDGET_MS = 25_000;
 const GITHUB_REFRESH_TIMEOUT_MS = 8_000;
 const GITHUB_REQUEST_TIMEOUT_MS = 2_500; // request path: never make a visitor wait on GitHub
 const MIN_README_LENGTH = 100;
-// GitHub repository names: letters, digits, '.', '_' and '-', up to 100 characters ('.' and '..' are reserved).
-const VALID_REPO_NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 
 // --- Interfaces ---
 export interface GitHubRepository {
@@ -60,6 +64,8 @@ export interface GitHubRepository {
   language: string | null;
   stargazers_count: number;
   updated_at: string;
+  /** Branch that relative README images and links resolve against (absent in older snapshots: `main`). */
+  default_branch?: string;
   private?: boolean;
   visibility?: string;
 }
@@ -172,15 +178,21 @@ const getFallbackRepositories = (): BilingualRepository[] =>
     .filter((entry) => (entry[entry.originalLanguage]?.readme?.length ?? 0) >= MIN_README_LENGTH)
     .map(fromFallback);
 
-const untranslated = (repo: GitHubRepository, readme: string | null): BilingualRepository => ({
+// The original text in both languages until a real translation exists (never stored as one).
+const untranslated = (
+  repo: GitHubRepository,
+  readme: string | null,
+  originalLanguage: 'es' | 'en' = detectLanguageLocal(`${repo.description ?? ''}\n\n${readme ?? ''}`)
+): BilingualRepository => ({
   id: repo.id,
   name: repo.name,
   html_url: repo.html_url,
   language: repo.language,
   stargazers_count: repo.stargazers_count,
   updated_at: repo.updated_at,
+  ...(repo.default_branch ? { default_branch: repo.default_branch } : {}),
   description: repo.description,
-  originalLanguage: 'en',
+  originalLanguage,
   translated: false,
   es: { description: repo.description, readme },
   en: { description: repo.description, readme },
@@ -199,7 +211,7 @@ export async function processBilingualRepository(
   updatedAt: string,
   freshDescription: string | null,
   freshReadme: string | null,
-  { allowTranslation = true }: { allowTranslation?: boolean } = {}
+  { allowTranslation = true, defaultBranch }: { allowTranslation?: boolean; defaultBranch?: string } = {}
 ): Promise<{ repo: BilingualRepository; translated: boolean } | null> {
   const cacheKey = `github:repo:bilingual:${repoName}`;
   const cached: BilingualRepository | null = await getCachedData(cacheKey);
@@ -215,6 +227,7 @@ export async function processBilingualRepository(
     stargazers_count: stars,
     updated_at: updatedAt,
     description: freshDescription,
+    ...(defaultBranch ? { default_branch: defaultBranch } : {}),
   };
 
   // 1. Same text as the cached version: reuse its translations (zero AI cost), refresh metadata.
@@ -225,7 +238,7 @@ export async function processBilingualRepository(
       (cachedOriginalContent.readme || '') === cleanReadme
     ) {
       const refreshed = { ...cached, ...metadata };
-      if (cached.stargazers_count !== stars || cached.updated_at !== updatedAt) {
+      if (cached.stargazers_count !== stars || cached.updated_at !== updatedAt || cached.default_branch !== defaultBranch) {
         await cacheData(cacheKey, refreshed);
       }
       return { repo: refreshed, translated: false };
@@ -270,6 +283,12 @@ export async function processBilingualRepository(
   return { repo: result, translated: true };
 }
 
+// True when a stored version was made from this same original text.
+const hasSameText = (known: BilingualRepository, description: string | null, readme: string | null) => {
+  const original = known[known.originalLanguage];
+  return (original?.description || '') === (description || '') && (original?.readme || '') === (readme || '');
+};
+
 // --- Snapshot helpers ---
 const isSnapshot = (value: unknown): value is RepositoriesSnapshot =>
   Boolean(value && typeof value === 'object' && Array.isArray((value as RepositoriesSnapshot).repos));
@@ -291,6 +310,22 @@ const scheduleRefresh = () => {
     after(() => refreshPublicRepositories());
   } catch {
     // Not in a request/prerender scope.
+  }
+};
+
+/**
+ * Admin trigger: refreshes now, in the background, whatever the snapshot age. The per-run translation cap
+ * still applies. Returns 'busy' when the refresh lock is held (a run in progress, or the cooldown a failed
+ * run leaves): the scheduled run would be skipped, so the caller must not be told it was scheduled.
+ * Returns 'unavailable' when no request scope is available to schedule it.
+ */
+export const triggerRefresh = async (): Promise<'scheduled' | 'busy' | 'unavailable'> => {
+  if (await isLockHeld(REFRESH_LOCK_KEY)) return 'busy';
+  try {
+    after(() => refreshPublicRepositories());
+    return 'scheduled';
+  } catch {
+    return 'unavailable';
   }
 };
 
@@ -327,6 +362,17 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
     const previous = await readSnapshot();
     const previousByName = new Map(previous?.repos.map((repo) => [repo.name, repo]) ?? []);
     const fallback = loadFallbackMap();
+    const knownVersion = (name: string) =>
+      previousByName.get(name) ?? (fallback[name] ? fromFallback(fallback[name]) : undefined);
+
+    // Published repositories whose text changed get the translation budget first; the snapshot keeps
+    // GitHub's order.
+    const changed = (item: (typeof valid)[number]) => {
+      const known = knownVersion(item.repo.name);
+      return Boolean(known && !hasSameText(known, item.repo.description, item.readme));
+    };
+    const order = valid.map((_, index) => index).sort((a, b) => Number(changed(valid[b])) - Number(changed(valid[a])));
+    const results: BilingualRepository[] = new Array(valid.length);
 
     const repos: BilingualRepository[] = [];
     let translationsLeft = MAX_TRANSLATIONS_PER_REFRESH;
@@ -336,7 +382,8 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
       retryAt = retryAt === undefined ? at : Math.min(retryAt, at);
     };
 
-    for (const { repo, readme } of valid) {
+    for (const index of order) {
+      const { repo, readme } = valid[index];
       const hash = textHash(repo.description, readme);
       const failureKey = `${FAILURE_KEY_PREFIX}${repo.name}`;
       const storedFailure: TranslationFailure | null = await getCachedData(failureKey);
@@ -349,12 +396,12 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
         const result = await processBilingualRepository(
           repo.id, repo.name, repo.html_url, repo.language,
           repo.stargazers_count, repo.updated_at, repo.description, readme,
-          { allowTranslation }
+          { allowTranslation, defaultBranch: repo.default_branch }
         );
         if (result) {
           if (result.translated) translationsLeft--;
           if (storedFailure) await deleteCachedData(failureKey); // resolved, or the text changed
-          repos.push(result.repo);
+          results[index] = result.repo;
           continue;
         }
         // Needs a translation that this run could not do.
@@ -383,13 +430,14 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
         }
       }
 
-      const known = previousByName.get(repo.name) ?? (fallback[repo.name] && fromFallback(fallback[repo.name]));
-      repos.push(
-        known
-          ? { ...known, stargazers_count: repo.stargazers_count, updated_at: repo.updated_at, html_url: repo.html_url }
-          : untranslated(repo, readme)
-      );
+      // Not translated in this run: keep the previous version only if its text is still current.
+      const known = knownVersion(repo.name);
+      results[index] =
+        known && hasSameText(known, repo.description, readme)
+          ? { ...known, stargazers_count: repo.stargazers_count, updated_at: repo.updated_at, html_url: repo.html_url, ...(repo.default_branch ? { default_branch: repo.default_branch } : {}) }
+          : untranslated(repo, readme, known?.originalLanguage);
     }
+    repos.push(...results);
 
     const snapshot: RepositoriesSnapshot = {
       generatedAt: Date.now(),
@@ -398,6 +446,13 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
       repos,
     };
     await cacheData(SNAPSHOT_KEY, snapshot);
+    // The repository pages are cached (ISR, 1 h): invalidate them so the first visit after a refresh
+    // already sees the new snapshot instead of the previous rendering.
+    try {
+      revalidatePath('/repositories', 'layout');
+    } catch (err) {
+      console.error('[Github bilingual cache] Could not revalidate the repository pages:', err);
+    }
     console.log(
       `[Github bilingual cache] Snapshot refreshed: ${repos.length} repositories, ` +
         `${MAX_TRANSLATIONS_PER_REFRESH - translationsLeft} Gemini translations, pending retry: ${retryAt ? new Date(retryAt).toISOString() : 'none'}.`
@@ -413,7 +468,7 @@ export async function refreshPublicRepositories(): Promise<RepositoriesSnapshot 
 }
 
 // --- READ (request path) ---
-// `scheduleRefreshIfStale` is only passed by routes that declare `maxDuration = 60` (/repositories and
+// `scheduleRefreshIfStale` is only passed by routes that declare `maxDuration = 60` (/repositories, /api/chat and
 // /api/agent-context), so the background refresh never runs inside a short default function limit.
 export const getPublicRepositories = cache(async (scheduleRefreshIfStale = false): Promise<BilingualRepository[]> => {
   if (!REPO_OWNER) {
@@ -436,25 +491,41 @@ const findByName = <T extends { name: string }>(items: T[], repoName: string): T
   return items.find((item) => item.name === repoName) ?? items.find((item) => item.name.toLowerCase() === lower);
 };
 
+// Local lookup only (snapshot, per-repo cache, static fallback): never calls GitHub. `final` is true when the
+// snapshot exists, because then it is the whole published list and a miss means "does not exist".
+const findLocalRepository = cache(async (repoName: string): Promise<{ repo: BilingualRepository | null; final: boolean }> => {
+  // The snapshot is the published list: what is not in it does not exist for visitors (deleted,
+  // private or filtered repositories), and unknown names never reach GitHub.
+  const snapshot = await readSnapshot();
+  if (snapshot) return { repo: findByName(snapshot.repos, repoName) ?? null, final: true };
+
+  // No snapshot yet (first deploy, Redis empty or unavailable).
+  const cachedRepo: BilingualRepository | null = await getCachedData(`github:repo:bilingual:${repoName}`);
+  if (cachedRepo) return { repo: cachedRepo, final: true };
+
+  const fallbackEntry = findByName(Object.values(loadFallbackMap()), repoName);
+  return { repo: fallbackEntry ? fromFallback(fallbackEntry) : null, final: Boolean(fallbackEntry) };
+});
+
+/**
+ * A published repository known without calling GitHub (snapshot, cache or static fallback). For public
+ * write routes such as the view counter: an unknown name can never make the server spend its GitHub quota.
+ */
+export async function getKnownRepository(repoName: string): Promise<BilingualRepository | null> {
+  if (!REPO_OWNER || !isRepoSlug(repoName)) return null;
+  return (await findLocalRepository(repoName)).repo;
+}
+
 export const getRepositoryByName = cache(async (repoName: string): Promise<BilingualRepository | null> => {
   if (!REPO_OWNER) {
     console.error('Missing GITHUB_REPO_OWNER environment variable');
     return null;
   }
   // An impossible name cannot exist on GitHub: answer 404 without calling it.
-  if (!VALID_REPO_NAME.test(repoName)) return null;
+  if (!isRepoSlug(repoName)) return null;
 
-  // The snapshot is the published list: what is not in it does not exist for visitors (deleted,
-  // private or filtered repositories), and unknown names never reach GitHub.
-  const snapshot = await readSnapshot();
-  if (snapshot) return findByName(snapshot.repos, repoName) ?? null;
-
-  // No snapshot yet (first deploy, Redis empty or unavailable).
-  const cachedRepo: BilingualRepository | null = await getCachedData(`github:repo:bilingual:${repoName}`);
-  if (cachedRepo) return cachedRepo;
-
-  const fallbackEntry = findByName(Object.values(loadFallbackMap()), repoName);
-  if (fallbackEntry) return fromFallback(fallbackEntry);
+  const local = await findLocalRepository(repoName);
+  if (local.final) return local.repo;
 
   // Unknown everywhere: ask GitHub directly, briefly. 404 means it does not exist; any other
   // failure is an error (it must not be reported as "not found").

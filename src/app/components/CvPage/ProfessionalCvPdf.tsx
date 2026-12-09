@@ -22,6 +22,20 @@ const TAG_BG = '#f1f5f9';
 const SIDEBAR_W = 168;
 const GUTTER = 20;
 
+/* Core Expertise on the sidebar: the first categories of the profile, each
+   with its first items. The sidebar is fixed (absolute), so anything beyond
+   the page height would be clipped silently: keep these limits small. */
+export const SIDEBAR_CATEGORIES = 4;
+export const SIDEBAR_ITEMS = 3;
+
+export type SkillCategory = { name: string; items: string[] };
+
+export const sidebarExpertise = (categories: SkillCategory[]): SkillCategory[] =>
+  categories.slice(0, SIDEBAR_CATEGORIES).map((category) => ({
+    name: category.name,
+    items: category.items.slice(0, SIDEBAR_ITEMS),
+  }));
+
 const styles = StyleSheet.create({
   page: {
     backgroundColor: '#ffffff',
@@ -448,10 +462,10 @@ export default function ProfessionalCvPdf({
             <Text style={styles.sidebarBlockTitle}>
               {t('Áreas de Expertise', 'Core Expertise')}
             </Text>
-            {currentSkillsCategories.slice(0, 3).map((cat: any, idx: number) => (
+            {sidebarExpertise(currentSkillsCategories).map((cat, idx) => (
               <View key={idx}>
                 <Text style={styles.sidebarSkillTitle}>{cat.name}</Text>
-                {cat.items.slice(0, 3).map((item: string, iIdx: number) => (
+                {cat.items.map((item, iIdx) => (
                   <Text key={iIdx} style={styles.sidebarSkill}>
                     {'\u2022'} {item}
                   </Text>

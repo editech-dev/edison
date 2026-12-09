@@ -219,6 +219,14 @@
         ]
       },
       {
+        "name": "Ciberseguridad",
+        "items": [
+          "Pentesting, hacking ético y análisis de vulnerabilidades: Kali Linux, Nmap, Metasploit, Wireshark, Nessus, OpenVAS",
+          "DevSecOps y desarrollo seguro: AppSec, gestión de secretos y de dependencias",
+          "Seguridad física y redes: videovigilancia y control de acceso (Milestone, Genetec, C•CURE 9000), Cisco, HP"
+        ]
+      },
+      {
         "name": "DevOps, Nube e Infraestructura",
         "items": [
           "Plataformas: AWS, Google Cloud, Microsoft Azure",
@@ -227,11 +235,9 @@
         ]
       },
       {
-        "name": "Redes, Seguridad e Infraestructura Física",
+        "name": "Redes e Infraestructura Física",
         "items": [
           "Redes: Cisco, HP, Routing & Switching, Redes inalámbricas (Ubiquiti, Redline, Alvarion)",
-          "Desarrollo seguro: AppSec, DevSecOps, gestión de secretos y de dependencias",
-          "Ciberseguridad: Kali Linux, Wireshark, Nmap, Metasploit, Nessus, Pentesting, OpenVAS",
           "Sistemas de Seguridad: Milestone, Genetec, Securos (Nivel 3), Avigilon, Access Control (C•CURE 9000, BioStar)"
         ]
       }
@@ -267,6 +273,14 @@
         ]
       },
       {
+        "name": "Cybersecurity",
+        "items": [
+          "Penetration testing, ethical hacking & vulnerability assessment: Kali Linux, Nmap, Metasploit, Wireshark, Nessus, OpenVAS",
+          "DevSecOps & secure development: AppSec, secrets and dependency management",
+          "Physical & network security: video surveillance and access control (Milestone, Genetec, C•CURE 9000), Cisco, HP"
+        ]
+      },
+      {
         "name": "DevOps, Cloud & Infrastructure",
         "items": [
           "Cloud Providers: AWS, Google Cloud, Microsoft Azure",
@@ -275,11 +289,9 @@
         ]
       },
       {
-        "name": "Networking, Security & Physical Systems",
+        "name": "Networking & Physical Infrastructure",
         "items": [
           "Networking: Cisco, HP, Routing & Switching, Wireless Links (Ubiquiti, Redline, Alvarion)",
-          "Secure development: AppSec, DevSecOps, secrets and dependency management",
-          "Cybersecurity: Kali Linux, Wireshark, Nmap, Metasploit, Nessus, Penetration Testing, OpenVAS",
           "Security Infrastructure: Milestone, Genetec, Securos (Level 3), Avigilon, Access Control (C•CURE 9000, BioStar)"
         ]
       }

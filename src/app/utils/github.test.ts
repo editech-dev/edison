@@ -22,6 +22,7 @@ vi.mock('@/app/utils/redis', () => ({
   releaseLock: vi.fn(async (key: string) => {
     locks.delete(key);
   }),
+  isLockHeld: vi.fn(async (key: string) => locks.has(key)),
 }));
 
 // --- Gemini stand-in ---
@@ -497,11 +498,20 @@ describe('github repositories: background refresh', () => {
     store.set(SNAPSHOT_KEY, { generatedAt: Date.now(), complete: true, repos: [bilingual('alpha')] });
     const { triggerRefresh } = await load();
 
-    expect(triggerRefresh()).toBe(true);
-    expect(triggerRefresh()).toBe(true);
+    expect(await triggerRefresh()).toBe('scheduled');
+    expect(await triggerRefresh()).toBe('scheduled');
     expect(scheduled).toHaveLength(2);
     const results = await Promise.all(scheduled.map((run) => run()));
     expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('triggerRefresh reports "busy" instead of scheduling a run the lock would skip', async () => {
+    // A refresh is running, or a failed one left the lock as a cooldown.
+    locks.add('github:repos:refresh-lock');
+    const { triggerRefresh } = await load();
+
+    expect(await triggerRefresh()).toBe('busy');
+    expect(scheduled).toHaveLength(0);
   });
 
   it('stores each repository default branch so relative README paths use it', async () => {

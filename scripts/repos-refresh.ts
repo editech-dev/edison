@@ -35,8 +35,15 @@ if (!token) {
   process.exit(1);
 }
 
-const response = await fetch(target, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-if (response.status === 202) {
+// Never follow a redirect: the token must only reach the host that was asked for.
+const response = await fetch(target, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, redirect: 'manual' });
+if (response.status >= 300 && response.status < 400) {
+  console.error(`${target.origin} respondió con una redirección (${response.status}); no se sigue. Revisa la URL.`);
+  process.exit(1);
+} else if (response.status === 409) {
+  console.error(`${target.origin}: ya hay un refresco en curso o en pausa tras un fallo; no se programó nada. Reintenta en unos 2 minutos.`);
+  process.exit(1);
+} else if (response.status === 202) {
   console.log(`Refresco programado en ${target.origin}. El README nuevo se ve en la siguiente carga (unos segundos).`);
 } else {
   console.error(`${target.origin} respondió ${response.status}${response.status === 401 ? ' (token no válido para ese entorno)' : ''}.`);

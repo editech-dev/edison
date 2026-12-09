@@ -14,7 +14,7 @@ import { cache } from 'react';
 import { isRepoSlug } from './request-limits';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { getCachedData, cacheData, deleteCachedData, acquireLock, releaseLock } from '@/app/utils/redis';
+import { getCachedData, cacheData, deleteCachedData, acquireLock, releaseLock, isLockHeld } from '@/app/utils/redis';
 import fs from 'fs';
 import { createHash } from 'crypto';
 import path from 'path';
@@ -314,16 +314,18 @@ const scheduleRefresh = () => {
 };
 
 /**
- * Admin trigger: refreshes now, in the background, whatever the snapshot age. The refresh lock still
- * prevents two runs at once and the per-run translation cap still applies. Returns false when no
- * request scope is available to schedule it.
+ * Admin trigger: refreshes now, in the background, whatever the snapshot age. The per-run translation cap
+ * still applies. Returns 'busy' when the refresh lock is held (a run in progress, or the cooldown a failed
+ * run leaves): the scheduled run would be skipped, so the caller must not be told it was scheduled.
+ * Returns 'unavailable' when no request scope is available to schedule it.
  */
-export const triggerRefresh = (): boolean => {
+export const triggerRefresh = async (): Promise<'scheduled' | 'busy' | 'unavailable'> => {
+  if (await isLockHeld(REFRESH_LOCK_KEY)) return 'busy';
   try {
     after(() => refreshPublicRepositories());
-    return true;
+    return 'scheduled';
   } catch {
-    return false;
+    return 'unavailable';
   }
 };
 

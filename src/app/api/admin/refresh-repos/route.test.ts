@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const triggerRefresh = vi.fn(() => true);
+const triggerRefresh = vi.fn(async (): Promise<'scheduled' | 'busy' | 'unavailable'> => 'scheduled');
 vi.mock('@/app/utils/github', () => ({ triggerRefresh }));
 
 const post = async (authorization?: string) => {
@@ -38,7 +38,14 @@ describe('POST /api/admin/refresh-repos', () => {
   });
 
   it('reports an error when the refresh cannot be scheduled', async () => {
-    triggerRefresh.mockReturnValueOnce(false);
+    triggerRefresh.mockResolvedValueOnce('unavailable');
     expect((await post('Bearer admin-test-token')).status).toBe(500);
+  });
+
+  it('answers 409 when a refresh is already running or cooling down (nothing would run)', async () => {
+    triggerRefresh.mockResolvedValueOnce('busy');
+    const response = await post('Bearer admin-test-token');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'A refresh is already running or cooling down' });
   });
 });

@@ -12,7 +12,11 @@ export async function POST(req: Request) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (!triggerRefresh()) {
+  const result = await triggerRefresh();
+  if (result === 'busy') {
+    return NextResponse.json({ error: 'A refresh is already running or cooling down' }, { status: 409 });
+  }
+  if (result === 'unavailable') {
     return NextResponse.json({ error: 'Refresh could not be scheduled' }, { status: 500 });
   }
   return NextResponse.json({ scheduled: true }, { status: 202 });

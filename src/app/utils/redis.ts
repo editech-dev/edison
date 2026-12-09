@@ -281,6 +281,23 @@ export const acquireLock = async (key: string, ttlSeconds: number): Promise<bool
     return true;
 };
 
+// Whether acquireLock(key) would currently be refused. Fails towards "held" when it cannot tell (Redis error,
+// or no Redis in production, where acquireLock refuses every lock).
+export const isLockHeld = async (key: string): Promise<boolean> => {
+    const redis = await getClient();
+    if (redis) {
+        try {
+            return (await redis.exists(key)) === 1;
+        } catch (error) {
+            console.error(`[Redis] Error checking lock ${key}:`, error);
+            return true;
+        }
+    }
+    if (IS_PRODUCTION) return true;
+    const lockedUntil = memoryLocks.get(key);
+    return Boolean(lockedUntil && lockedUntil > Date.now());
+};
+
 export const releaseLock = async (key: string): Promise<void> => {
     memoryLocks.delete(key);
     const redis = await getClient();

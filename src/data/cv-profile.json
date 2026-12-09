@@ -1,8 +1,8 @@
 {
   "personal": {
     "name": "Edison Esteban Isaza López",
-    "title_es": "Desarrollador de Software Full Stack | Seguridad desde el diseño (AppSec · DevSecOps · OT) | Datos e IA para decidir",
-    "title_en": "Full-Stack Software Engineer | Secure by Design (AppSec · DevSecOps · OT) | Data & AI for Decision-Making",
+    "title_es": "AI Prompt Engineering | Data Engineering & Analysis | Machine Learning | Full-Stack Development | Cloud Solutions | DevSecOps | Cybersecurity & Pentesting",
+    "title_en": "AI Prompt Engineering | Data Engineering & Analysis | Machine Learning | Full-Stack Development | Cloud Solutions | DevSecOps | Cybersecurity & Pentesting",
     "contact": {
       "email": "edisonisaza@gmail.com",
       "whatsapp": "@editech",
@@ -170,16 +170,14 @@
   "education": [
     {
       "institution": "Holberton School",
-      "degree_es": "Programa de Desarrollo de Software Full Stack — etapa Fundamentos (9 meses)",
-      "degree_en": "Full-Stack Software Engineering Program — Foundations (9 months)",
-      "year": "2020 – 2021",
-      "description_es": "Formación intensiva basada en proyectos, cubriendo algoritmos (C), estructuras de datos, desarrollo backend (Python, Flask, SQL, APIs REST) y frontend (JavaScript, React). Proyectos clave: Clon de AirBnB, Shell simple, Árboles de búsqueda binaria.",
-      "description_en": "Project-based software engineering program covering systems programming (C), data structures, web backend (Python, MySQL, Flask, REST APIs), and frontend (JavaScript, React). Key projects: AirBnB clone, custom command line Shell, binary tree search algorithms."
+      "degree_es": "Programa de Desarrollo de Software Full Stack",
+      "degree_en": "Full-Stack Software Engineering Program",
+      "year": "2020 – 2021"
     },
     {
       "institution": "DSTEAM Seguridad",
-      "degree_es": "Curso Hacking Ético y Defensa en Profundidad (e-learning, preparación para la certificación CODSP)",
-      "degree_en": "Ethical Hacking and Defense in Depth course (e-learning, CODSP certification track)",
+      "degree_es": "Curso Hacking Ético y Defensa en Profundidad",
+      "degree_en": "Ethical Hacking and Defense in Depth course",
       "year": "2019"
     },
     {

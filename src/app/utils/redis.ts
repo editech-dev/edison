@@ -1,7 +1,6 @@
 import { createClient } from 'redis';
-import fs from 'fs';
-import path from 'path';
 import { isProduction, resolveRedisUrl } from './runtime-env';
+import cvProfile from '@/data/cv-profile.json';
 
 // Production reads REDIS_URL; development always uses the local Docker Redis (never production), see
 // runtime-env.ts. Without a URL (REDIS_DEV_URL=memory) the in-memory store is used.
@@ -200,40 +199,11 @@ export const listChats = async () => {
     });
 };
 
-// --- CV Profile Loader with Redis and Local Fallback ---
-export const getCvProfile = async (): Promise<any> => {
-    // 1. Try to get cached data from Redis
-    const cached = await getCachedData('cv:profile');
-    if (cached) {
-        return cached;
-    }
-    
-    // 2. Local fallback if Redis is empty or offline
-    try {
-        const filePath = path.join(process.cwd(), 'src/data/cv-profile.json');
-        if (!fs.existsSync(filePath)) {
-            throw new Error(`cv-profile.json does not exist at ${filePath}`);
-        }
-        const fileContent = fs.readFileSync(filePath, 'utf8');
-        const data = JSON.parse(fileContent);
-        
-        // 3. Populate Redis cache if online (30 days TTL)
-        await cacheData('cv:profile', data, 2592000);
-        return data;
-    } catch (err: any) {
-        console.error("[Redis/FS] Error retrieving CV profile:", err.message || err);
-        // Absolute fallback to the basic profile if the detailed one fails
-        try {
-            const oldPath = path.join(process.cwd(), 'src/data/profile.json');
-            if (fs.existsSync(oldPath)) {
-                return JSON.parse(fs.readFileSync(oldPath, 'utf8'));
-            }
-            return null;
-        } catch {
-            return null;
-        }
-    }
-};
+// --- CV profile ---
+// The profile ships with the deployment (src/data/cv-profile.json), so it is read from the bundle and never
+// cached in Redis: a cached copy would keep serving the previous deployment's profile until it expired.
+// (Older deployments stored it under `cv:profile` with a 30-day TTL; that key is no longer read.)
+export const getCvProfile = async (): Promise<typeof cvProfile | null> => cvProfile;
 
 // --- Generic Caching Utils ---
 // Without ttlSeconds the value never expires (it is replaced when its content changes).

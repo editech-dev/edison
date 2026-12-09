@@ -28,7 +28,7 @@ describe('chatbot tools', () => {
   });
 
   it('returns a compact repository list instead of full bilingual READMEs', async () => {
-    const result = (await executeChatbotTool('getGithubRepos', {})) as { repositories: Array<Record<string, unknown>> };
+    const result = (await executeChatbotTool('getGithubRepos', {})) as unknown as { repositories: Array<Record<string, unknown>> };
     expect(getPublicRepositories).toHaveBeenCalled();
     expect(JSON.stringify(result).length).toBeLessThan(1000);
     expect(result.repositories[0]).not.toHaveProperty('es');
